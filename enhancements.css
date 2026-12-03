@@ -1,0 +1,59 @@
+.enh-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:0.65rem; }
+.enh-muted { color:var(--on-surface-variant); font-size:0.8125rem; margin:0.6rem 0; line-height:1.6; }
+.global-period { display:flex; flex-direction:column; gap:0.4rem; padding:1rem; }
+.global-period .well { display:flex; flex-wrap:wrap; }
+.global-period .enh-muted { margin:0; }
+#all-time-records > summary, details.panel > summary { cursor:pointer; color:var(--primary); padding:0.3rem 0; font-weight:600; }
+#all-time-records .metric-grid { margin-top:1rem; }
+#history-type { width:auto; max-width:100%; }
+#outbox-panel { background:var(--amber-tint); border:1px solid var(--outline); border-radius:var(--rounded); padding:0.7rem; color:var(--warning); font-size:0.8rem; }
+[hidden], #outbox-panel[hidden] { display:none !important; }
+#exercise-search { margin-bottom:0.4rem; }
+#exercise-focus:empty, #home-summary:empty, #latest-workout:empty { display:none; }
+#workout-detail-body { display:flex; flex-direction:column; gap:1rem; margin-top:1rem; overflow-wrap:anywhere; }
+#workout-detail-modal .modal-dialog { max-width:880px; }
+#hevy-import-preview { white-space:normal !important; }
+#hevy-import-preview p { margin:0.2rem 0; }
+#preview-details { max-height:24rem; overflow:auto; margin:0.7rem 0; }
+#preview-details h4 { font-size:0.95rem; margin:0.4rem 0; }
+#preview-details ul { padding-left:1.2rem; margin:0.3rem 0; }
+#replacement-check { display:flex; gap:0.6rem; align-items:flex-start; margin:0.8rem 0; font-size:0.8125rem; color:var(--warning); }
+#confirm-replacements { width:1.15rem; height:1.15rem; flex:0 0 auto; margin-top:0.2rem; }
+.import-errors { color:var(--error); }
+.import-warnings { color:var(--warning); }
+#hevy-modal .import-actions { position:sticky; bottom:-1.5rem; background:var(--surface-container); padding:0.8rem 0; margin-bottom:-0.5rem; border-top:var(--hairline); z-index:1; }
+#backup-status { overflow-wrap:anywhere; }
+#joint-tag { display:none; }
+#concept-tag { display:none; }
+header.panel { padding:1rem 1.25rem; }
+header h1 { font-size:clamp(1.5rem, 2vw, 1.9rem) !important; }
+header p { margin-bottom:0; }
+.tab-bar { gap:0.1rem; }
+.tab-btn { font-size:0.8rem; padding:0.7rem 0.85rem; }
+@media (max-width:600px) {
+  .page-grid { padding:0.65rem; gap:0.8rem; }
+  header.panel { padding:1rem; }
+  .global-period { padding:0.8rem; }
+  .global-period .btn-chip { font-size:0.7rem; padding:0.4rem 0.5rem; }
+  .tab-bar { overflow-x:auto; flex-wrap:nowrap; }
+  .tab-btn { flex:0 0 auto; }
+  .tab-btn svg { display:none; }
+  #body-form label { flex:1 1 40%; }
+  #body-form input { width:100% !important; }
+  #body-form button { width:100%; }
+  #workout-detail-modal .modal-dialog { padding:1rem; }
+  #hevy-modal .modal-dialog { padding:1rem; }
+  #hevy-modal .import-actions { bottom:-1rem; }
+  #all-time-records .metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #all-time-records .metric-value { font-size:1.5rem; }
+  #outbox-panel button { width:100%; }
+}
+
+#custom-range-details > summary { cursor:pointer; color:var(--on-surface-variant); font-size:0.8rem; padding:0.2rem 0; }
+#custom-range-details > div { padding-top:0.7rem; }
+@media (max-width:600px) {
+  #latest-workout { order:-1; }
+  .tab-btn { padding:0.65rem 0.6rem; font-size:0.75rem; }
+  .global-period .well { gap:2px !important; padding:2px !important; }
+  .global-period .btn-chip { font-size:0.68rem; padding:0.35rem 0.4rem; }
+}

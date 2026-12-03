@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="artifact-type" content="dashboard">
   <meta name="design-style" content="aurora">
-  <title>Milan Athletic Performance & Joint Longevity Tracker</title>
+  <title>Moji treninzi · Milan</title>
 
   <!-- Pinned Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -428,6 +428,8 @@
       }
     }
   </style>
+  <link rel="stylesheet" href="workout-ui.css">
+  <link rel="stylesheet" href="enhancements.css">
 </head>
 <body>
   <div class="page-grid">
@@ -437,9 +439,9 @@
       <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: var(--space-md);">
         <div>
           <div style="display: flex; align-items: center; gap: var(--space-sm); margin-bottom: 4px;">
-            <span class="status-chip-cyan status-chip" id="profile-tag">SPORTISTA 197cm / 116kg</span>
-            <span class="status-chip" id="joint-tag"><i data-lucide="shield-check" style="width:14px;height:14px;"></i> Lakat & Lopatica: Stabilno</span>
-            <span class="status-chip-warn status-chip hide-mobile" id="concept-tag"><i data-lucide="flame" style="width:14px;height:14px;"></i> Concept2 Damper 10</span>
+            <span class="status-chip-cyan status-chip" id="profile-tag">197 cm · učitavanje mere</span>
+            <span class="status-chip" id="joint-tag"><i data-lucide="shield-check" style="width:14px;height:14px;"></i> Lične beleške u vodičima</span>
+            <span class="status-chip-warn status-chip hide-mobile" id="concept-tag"><i data-lucide="flame" style="width:14px;height:14px;"></i> Hevy → Sheets</span>
           </div>
           <h1 style="font-size: var(--display-size);" id="app-title">Milan • Trening & Biomehanika</h1>
           <p style="color: var(--on-surface-variant); margin-top: var(--space-xs); font-size: 0.9375rem;" id="app-subtitle">
@@ -455,32 +457,18 @@
             <button class="btn btn-chip" id="lang-en-btn" onclick="setLanguage('en')">🇬🇧 EN</button>
           </div>
 
-          <button class="btn btn-secondary" onclick="openHevyModal()">
+          <button class="btn btn-primary" onclick="openHevyModal()">
             <i data-lucide="file-up" style="width:16px;height:16px;"></i>
             <span id="btn-import-text">Uvezi Hevy / CSV</span>
           </button>
 
-          <button class="btn btn-primary" onclick="syncGoogleSheets()">
+          <button class="btn btn-secondary" onclick="syncGoogleSheets()">
             <span id="sync-icon" style="display:inline-flex;width:16px;height:16px;">
               <i data-lucide="refresh-cw" style="width:16px;height:16px;"></i>
             </span>
             <span id="btn-sync-text">Sinhronizuj Sheets</span>
           </button>
         </div>
-      </div>
-
-      <!-- Quick Biomechanical Directives Alert Bar (from "Ko sam ja.") -->
-      <div class="well" style="display: flex; flex-wrap: wrap; gap: var(--space-md); align-items: center; justify-content: space-between; border-left: 3px solid var(--primary);">
-        <div style="display: flex; align-items: center; gap: var(--space-sm);">
-          <i data-lucide="info" style="color: var(--primary); width: 20px; height: 20px; flex-shrink: 0;"></i>
-          <span style="font-size: 0.875rem;" id="bio-alert-text">
-            <strong>Biomehanički principi:</strong> Neutralni hvat štiti desni lakat • 45° poluneutralne bučice na kosoj klupi umesto ravne šipke • Mašine 1:1 direktan prenos — oprez na Butterfly/Pec Deck • Pauze 3 min na teškim serijama.
-          </span>
-        </div>
-        <button class="btn btn-chip" onclick="openBioModal()" style="white-space: nowrap;">
-          <i data-lucide="book-open" style="width:14px;height:14px;"></i>
-          <span id="btn-read-bio">Vodič Tehnike & Poluga</span>
-        </button>
       </div>
 
       <!-- Main Navigation Tabs -->
@@ -501,17 +489,50 @@
           <i data-lucide="calendar" style="width:18px;height:18px;"></i>
           <span id="t-hist">Dnevnik Treninga</span>
         </button>
+        <button class="tab-btn" onclick="switchTab('body')" id="tab-body"><span id="t-body">Mere</span></button>
         <button class="tab-btn" onclick="switchTab('guides')" id="tab-gui">
           <i data-lucide="shield" style="width:18px;height:18px;"></i>
           <span id="t-gui">Vodiči Tehnike (197cm)</span>
         </button>
       </nav>
+      <div id="outbox-panel" class="enh-toolbar" hidden><span id="outbox-status" role="status"></span><button class="btn btn-chip" id="retry-pending" onclick="retryPendingWrites()">Pokušaj upis ponovo</button></div>
+      <p id="chart-load-status" class="enh-muted" role="status" hidden></p>
       <p id="sheets-sync-status" role="status" aria-live="polite" style="margin: 0; font-size: 0.8125rem; color: var(--on-surface-variant);"></p>
     </header>
 
+    <section class="panel global-period" aria-label="Period podataka">
+      <div class="enh-toolbar"><strong id="period-label">Period podataka</strong>            <div class="well" style="padding: 2px 6px; display: flex; gap: 4px; align-items: center;">
+              <button class="btn btn-chip active" onclick="setDateFilter('30d')" id="filter-30d">30 Dana</button>
+              <button class="btn btn-chip" onclick="setDateFilter('90d')" id="filter-90d">3 Meseca</button>
+              <button class="btn btn-chip" onclick="setDateFilter('180d')" id="filter-180d">6 Meseci</button>
+              <button class="btn btn-chip" onclick="setDateFilter('1y')" id="filter-1y">1 Godina</button>
+              <button class="btn btn-chip" onclick="setDateFilter('all')" id="filter-all">Sve Vreme</button>
+            </div></div>
+              <!-- Custom Date Range Sub-Bar -->
+        <details id="custom-range-details"><summary id="lbl-custom-range">Prilagođeni opseg:</summary>
+        <div style="display: flex; gap: var(--space-md); align-items: center; flex-wrap: wrap; font-size: 0.8125rem;">
+          <div style="display: flex; gap: var(--space-xs); align-items: center;">
+            <label for="date-from" class="data-label" id="lbl-date-from">OD:</label>
+            <input type="date" id="date-from" onchange="handleCustomDateChange()" style="width: auto; padding: 4px 8px;">
+          </div>
+          <div style="display: flex; gap: var(--space-xs); align-items: center;">
+            <label for="date-to" class="data-label" id="lbl-date-to">DO:</label>
+            <input type="date" id="date-to" onchange="handleCustomDateChange()" style="width: auto; padding: 4px 8px;">
+          </div>
+          <button class="btn btn-chip" onclick="resetDateRange()" id="btn-reset-date">Resetuj</button>
+        </div>
+        </details>
+
+
+      <p id="period-scope" class="enh-muted"></p>
+    </section>
     <!-- TAB 1: DASHBOARD & PROGRESSION CHARTS -->
     <main id="tab-content-dashboard" class="tab-pane" style="display: flex; flex-direction: column; gap: var(--space-lg);">
       
+      <section id="home-summary" aria-label="Sažetak perioda"></section>
+      <section id="latest-workout" aria-label="Poslednji trening"></section>
+      <section id="exercise-focus" aria-label="Omiljene vežbe"></section>
+      <details class="panel" id="all-time-records"><summary id="records-summary">Lični rekordi · cela istorija</summary>
       <!-- Key KPI Tiles -->
       <section class="metric-grid">
         <div class="metric-card">
@@ -543,48 +564,12 @@
           <span class="data-label" id="lbl-pullups">PULL UP (Neutral Grip)</span>
           <div class="metric-value tabular-val" id="kpi-pullups">—</div>
           <div class="metric-delta">
-            <span id="lbl-bw-sub">Sa sopstvenih ~116 kg</span>
+            <span id="lbl-bw-sub">Težina prema datumu mere</span>
           </div>
         </div>
       </section>
 
-      <section class="panel" id="body-panel" style="display: flex; flex-direction: column; gap: var(--space-md);">
-        <div>
-          <h2 id="body-title">Telesna mera</h2>
-          <p id="body-desc" style="color: var(--on-surface-variant); font-size: 0.875rem; margin: 4px 0 0;">
-            Težina, struk, ruka i noga. Isti upis vidi i telefon, čim se objavljeni tab Mera osveži. Neasistirani zgib koristi poslednju meru težine do datuma treninga.
-          </p>
-        </div>
-        <form id="body-form" onsubmit="saveBodyMeasurement(event)" style="display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: flex-end;">
-          <label class="data-label" style="display: flex; flex-direction: column; gap: 4px;">
-            <span id="lbl-body-date">Datum</span>
-            <input id="body-date" type="date" required style="width: auto;">
-          </label>
-          <label class="data-label" style="display: flex; flex-direction: column; gap: 4px;">
-            <span id="lbl-body-weight">Težina (kg)</span>
-            <input id="body-weight" type="number" min="30" max="250" step="0.1" inputmode="decimal" style="width: 110px;">
-          </label>
-          <label class="data-label" style="display: flex; flex-direction: column; gap: 4px;">
-            <span id="lbl-body-waist">Struk (cm)</span>
-            <input id="body-waist" type="number" min="40" max="200" step="0.1" inputmode="decimal" style="width: 110px;">
-          </label>
-          <label class="data-label" style="display: flex; flex-direction: column; gap: 4px;">
-            <span id="lbl-body-arm">Ruka (cm)</span>
-            <input id="body-arm" type="number" min="15" max="80" step="0.1" inputmode="decimal" style="width: 110px;">
-          </label>
-          <label class="data-label" style="display: flex; flex-direction: column; gap: 4px;">
-            <span id="lbl-body-leg">Noga (cm)</span>
-            <input id="body-leg" type="number" min="30" max="120" step="0.1" inputmode="decimal" style="width: 110px;">
-          </label>
-          <button class="btn btn-primary" type="submit" id="btn-body-save">Sačuvaj meru</button>
-        </form>
-        <p id="body-status" style="display: none; margin: 0; font-size: 0.875rem;"></p>
-        <div id="body-latest" style="display: flex; flex-wrap: wrap; gap: var(--space-sm);"></div>
-        <div class="chart-box" id="body-chart-box" style="min-height: 220px; display: none;">
-          <canvas id="bodyChart"></canvas>
-        </div>
-        <div id="body-table"></div>
-      </section>
+      </details>
 
       <!-- Dynamic Date Range Filter & Chart Panel -->
       <section class="panel" style="display: flex; flex-direction: column; gap: var(--space-md);">
@@ -598,16 +583,11 @@
 
           <!-- Date Filter Buttons & Exercise Picker -->
           <div style="display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center;">
-            <div class="well" style="padding: 2px 6px; display: flex; gap: 4px; align-items: center;">
-              <button class="btn btn-chip" onclick="setDateFilter('30d')" id="filter-30d">30 Dana</button>
-              <button class="btn btn-chip" onclick="setDateFilter('90d')" id="filter-90d">3 Meseca</button>
-              <button class="btn btn-chip" onclick="setDateFilter('180d')" id="filter-180d">6 Meseci</button>
-              <button class="btn btn-chip" onclick="setDateFilter('1y')" id="filter-1y">1 Godina</button>
-              <button class="btn btn-chip active" onclick="setDateFilter('all')" id="filter-all">Sve Vreme</button>
-            </div>
+
 
             <div style="min-width: 200px;">
-              <select id="exercise-chart-select" onchange="renderProgressionChart()" aria-label="Odaberi vežbu">
+              <input id="exercise-search" type="search" placeholder="Pronađi vežbu…" aria-label="Pretraga vežbi" oninput="filterExerciseOptions(this.value)">
+              <select id="exercise-chart-select" onchange="rememberExerciseSelection();renderProgressionChart()" aria-label="Odaberi vežbu">
                 <option value="Bench Press (Barbell)">Bench Press (Barbell)</option>
                 <option value="Incline Bench Press (Barbell)">Incline Bench Press (Barbell)</option>
                 <option value="Incline Bench Press (Dumbbell)">Incline Bench Press (Dumbbell)</option>
@@ -625,20 +605,7 @@
           </div>
         </div>
 
-        <!-- Custom Date Range Sub-Bar -->
-        <div style="display: flex; gap: var(--space-md); align-items: center; flex-wrap: wrap; font-size: 0.8125rem;">
-          <span class="data-label" id="lbl-custom-range">Prilagođeni opseg:</span>
-          <div style="display: flex; gap: var(--space-xs); align-items: center;">
-            <label for="date-from" class="data-label" id="lbl-date-from">OD:</label>
-            <input type="date" id="date-from" onchange="handleCustomDateChange()" style="width: auto; padding: 4px 8px;">
-          </div>
-          <div style="display: flex; gap: var(--space-xs); align-items: center;">
-            <label for="date-to" class="data-label" id="lbl-date-to">DO:</label>
-            <input type="date" id="date-to" onchange="handleCustomDateChange()" style="width: auto; padding: 4px 8px;">
-          </div>
-          <button class="btn btn-chip" onclick="resetDateRange()" id="btn-reset-date">Resetuj</button>
-        </div>
-
+        <button class="btn btn-chip" id="exercise-details-btn" onclick="TrackerUI.openExercise(document.getElementById('exercise-chart-select').value)">Detalji i poređenje vežbe</button>
         <!-- Chart Canvas -->
         <div class="chart-box">
           <canvas id="progressionChart"></canvas>
@@ -837,14 +804,80 @@
         </div>
       </div>
 
+      <div class="enh-toolbar">
+        <select id="history-type" aria-label="Tip treninga" onchange="handleWorkoutSearch(document.getElementById('workout-search-input').value)"><option value="all">Svi tipovi</option><option value="strength">Snaga</option><option value="rowing">Veslanje</option><option value="mixed">Snaga + veslanje</option></select>
+        <span id="history-count" class="enh-muted" role="status"></span>
+      </div>
       <!-- Workout Sessions Feed -->
       <div id="workout-feed" style="display: flex; flex-direction: column; gap: var(--space-md);">
         <!-- Injected via JavaScript -->
       </div>
+      <button id="history-load-more" class="btn btn-secondary" onclick="TrackerUI.loadMoreHistory()">Učitaj još 20</button>
+      <details class="panel"><summary id="backup-heading">Izvoz i rezervna kopija</summary>
+        <p id="backup-help" class="enh-muted">JSON sadrži treninge, mere i nepotvrđene lokalne upise. CSV sadrži sve serije treninga, bez obzira na filter.</p>
+        <div class="enh-toolbar"><button class="btn btn-secondary" id="export-json" onclick="downloadBackup()">Preuzmi JSON kopiju</button><button class="btn btn-secondary" id="export-csv" onclick="downloadWorkoutsCSV()">Izvezi CSV</button><button class="btn btn-chip" id="export-previous" onclick="downloadBeforeImport()">Kopija pre poslednjeg uvoza</button></div>
+        <label class="enh-muted" for="restore-json" id="restore-label">Vrati JSON kopiju na ovaj uređaj (bez automatskog slanja u Sheets)</label><input id="restore-json" type="file" accept=".json,application/json" onchange="restoreBackupFile(this)">
+        <p id="backup-status" role="status" class="enh-muted"></p>
+      </details>
     </section>
 
+    <section id="tab-content-body" class="tab-pane" style="display:none;flex-direction:column;gap:var(--space-lg)">
+      <section class="panel" id="body-panel" style="display: flex; flex-direction: column; gap: var(--space-md);">
+        <div>
+          <h2 id="body-title">Telesna mera</h2>
+          <p id="body-desc" style="color: var(--on-surface-variant); font-size: 0.875rem; margin: 4px 0 0;">
+            Težina, struk, ruka i noga. Isti upis vidi i telefon, čim se objavljeni tab Mera osveži. Neasistirani zgib koristi poslednju meru težine do datuma treninga.
+          </p>
+        </div>
+        <form id="body-form" onsubmit="saveBodyMeasurement(event)" style="display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: flex-end;">
+          <label class="data-label" style="display: flex; flex-direction: column; gap: 4px;">
+            <span id="lbl-body-date">Datum</span>
+            <input id="body-date" type="date" required style="width: auto;">
+          </label>
+          <label class="data-label" style="display: flex; flex-direction: column; gap: 4px;">
+            <span id="lbl-body-weight">Težina (kg)</span>
+            <input id="body-weight" type="number" min="30" max="250" step="0.1" inputmode="decimal" style="width: 110px;">
+          </label>
+          <label class="data-label" style="display: flex; flex-direction: column; gap: 4px;">
+            <span id="lbl-body-waist">Struk (cm)</span>
+            <input id="body-waist" type="number" min="40" max="200" step="0.1" inputmode="decimal" style="width: 110px;">
+          </label>
+          <label class="data-label" style="display: flex; flex-direction: column; gap: 4px;">
+            <span id="lbl-body-arm">Ruka (cm)</span>
+            <input id="body-arm" type="number" min="15" max="80" step="0.1" inputmode="decimal" style="width: 110px;">
+          </label>
+          <label class="data-label" style="display: flex; flex-direction: column; gap: 4px;">
+            <span id="lbl-body-leg">Noga (cm)</span>
+            <input id="body-leg" type="number" min="30" max="120" step="0.1" inputmode="decimal" style="width: 110px;">
+          </label>
+          <button class="btn btn-primary" type="submit" id="btn-body-save">Sačuvaj meru</button>
+        </form>
+        <p id="body-status" style="display: none; margin: 0; font-size: 0.875rem;"></p>
+        <div id="body-latest" style="display: flex; flex-wrap: wrap; gap: var(--space-sm);"></div>
+        <div class="chart-box" id="body-chart-box" style="min-height: 220px; display: none;">
+          <canvas id="bodyChart"></canvas>
+        </div>
+        <div id="body-table"></div>
+      </section>
+
+    </section>
     <!-- TAB 5: TECHNIQUE & BIOMECHANICAL GUIDES -->
     <section id="tab-content-guides" class="tab-pane" style="display: none; flex-direction: column; gap: var(--space-lg);">
+      <!-- Quick Biomechanical Directives Alert Bar (from "Ko sam ja.") -->
+      <div class="well" style="display: flex; flex-wrap: wrap; gap: var(--space-md); align-items: center; justify-content: space-between; border-left: 3px solid var(--primary);">
+        <div style="display: flex; align-items: center; gap: var(--space-sm);">
+          <i data-lucide="info" style="color: var(--primary); width: 20px; height: 20px; flex-shrink: 0;"></i>
+          <span style="font-size: 0.875rem;" id="bio-alert-text">
+            <strong>Biomehanički principi:</strong> Neutralni hvat štiti desni lakat • 45° poluneutralne bučice na kosoj klupi umesto ravne šipke • Mašine 1:1 direktan prenos — oprez na Butterfly/Pec Deck • Pauze 3 min na teškim serijama.
+          </span>
+        </div>
+        <button class="btn btn-chip" onclick="openBioModal()" style="white-space: nowrap;">
+          <i data-lucide="book-open" style="width:14px;height:14px;"></i>
+          <span id="btn-read-bio">Vodič Tehnike & Poluga</span>
+        </button>
+      </div>
+
+
       <div class="panel">
         <div style="display: flex; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-xs);">
           <span class="status-chip-cyan status-chip">BIOMEHANIKA 197cm</span>
@@ -878,7 +911,7 @@
       </div>
 
       <p style="color: var(--on-surface-variant); font-size: 0.875rem; margin-bottom: var(--space-md);" id="modal-import-desc">
-        Nalepi Hevy poruku ili izaberi CSV datoteku. Pregled ne čuva niti šalje podatke. Tek dugme „Ubaci i osveži” čuva treninge i šalje ih u Google Sheet ako je sačuvana Apps Script adresa. Prazna tabela ne briše dnevnik.
+        Nalepi Hevy poruku ili izaberi CSV datoteku. Pregled ne čuva niti šalje podatke. Tek dugme „Sačuvaj treninge” čuva treninge i šalje ih u Google Sheet ako je sačuvana Apps Script adresa. Prazna tabela ne briše dnevnik.
       </p>
 
       <div style="display: flex; flex-direction: column; gap: var(--space-sm); margin-bottom: var(--space-md);">
@@ -893,7 +926,9 @@
       </div>
 
       <div id="hevy-import-preview" class="well" role="status" aria-live="polite" aria-atomic="true" style="display: none; margin-bottom: var(--space-md); font-size: 0.875rem; white-space: pre-line; overflow-wrap: anywhere;"></div>
-      <p id="hevy-replace-help" style="color: var(--on-surface-variant); font-size: 0.8125rem; margin-bottom: var(--space-md);">Uvoz zamenjuje postojeći trening sa istim datumom i naslovom; ne dodaje serije na njega. Proveri pregled pre nego što klikneš „Ubaci i osveži”.</p>
+      <div id="preview-details"></div>
+      <label id="replacement-check" hidden><input id="confirm-replacements" type="checkbox" onchange="renderHevyImportPreview()"><span id="replacement-label"></span></label>
+      <p id="hevy-replace-help" style="color: var(--on-surface-variant); font-size: 0.8125rem; margin-bottom: var(--space-md);">Uvoz zamenjuje postojeći trening sa istim datumom i naslovom; ne dodaje serije na njega. Proveri pregled pre nego što klikneš „Sačuvaj treninge”.</p>
 
       <details id="sheet-append-setup" style="margin-bottom: var(--space-md);">
         <summary id="lbl-sheet-append" style="cursor: pointer; font-size: 0.875rem;">Jednokratno: adresa za upis u Google Sheet</summary>
@@ -907,7 +942,7 @@
 
       <div id="hevy-parse-status" style="margin-bottom: var(--space-md); font-size: 0.875rem; display: none;"></div>
 
-      <div style="display: flex; justify-content: flex-end; gap: var(--space-sm);">
+      <div class="import-actions" style="display: flex; justify-content: flex-end; gap: var(--space-sm);">
         <button class="btn btn-secondary" onclick="closeHevyModal()" id="btn-modal-cancel">Otkaži</button>
         <button class="btn btn-primary" onclick="parseAndSaveHevyInput()" id="btn-modal-parse">Ubaci i osveži</button>
       </div>
@@ -935,9 +970,17 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="workout-detail-modal" role="dialog" aria-modal="true" aria-labelledby="workout-detail-title">
+    <div class="modal-dialog"><div class="enh-toolbar" style="justify-content:space-between"><h2 id="workout-detail-title"></h2><button class="btn btn-chip" onclick="TrackerUI.closeDetail()" aria-label="Zatvori / Close">×</button></div><div id="workout-detail-body"></div></div>
+  </div>
   <!-- REQUIRED SHIM FOR NOTEBOOK STATE PERSISTENCE -->
   <api-shim></api-shim>
 
+  <script src="analytics.js"></script>
+  <script src="data-tools.js"></script>
+  <script src="sync-queue.js"></script>
+  <script src="workout-ui.js"></script>
+  <script src="enhancements.js"></script>
   <script>
     /* ==========================================================================
        GOOGLE SHEETS
@@ -957,7 +1000,7 @@
        Workouts are loaded from Google Sheets, with a local offline cache.
        -------------------------------------------------------------------------- */
     let currentLanguage = 'sr'; // 'sr' or 'en'
-    let currentFilter = 'all';  // '30d', '90d', '180d', '1y', 'all', 'custom'
+    let currentFilter = '30d';  // '30d', '90d', '180d', '1y', 'all', 'custom'
     let customDateStart = null;
     let customDateEnd = null;
 
@@ -1207,72 +1250,72 @@
        -------------------------------------------------------------------------- */
     const I18N = {
       sr: {
-        profileTag: "SPORTISTA 197cm / 116kg",
-        jointTag: "Lakat & Lopatica: Stabilno",
-        conceptTag: "Concept2 Damper 10",
-        appTitle: "Milan • Trening & Biomehanika",
-        appSubtitle: "Hibridni sistem 2–3x nedeljno: Progresivno preopterećenje, Concept2 HIIT intervali i dugovečnost zglobova.",
-        btnImport: "Uvezi Hevy / CSV",
+        profileTag: "197 cm · težina nije učitana",
+        jointTag: "Lične beleške u vodičima",
+        conceptTag: "Hevy → Sheets",
+        appTitle: "Milan • Moji treninzi",
+        appSubtitle: "Snaga, veslanje i napredak — na jednom mestu.",
+        btnImport: "Dodaj trening",
         btnSync: "Sinhronizuj Sheets",
         bioAlert: "<strong>Biomehanički principi:</strong> Neutralni hvat štiti desni lakat • 45° poluneutralne bučice na kosoj klupi umesto ravne šipke • Mašine 1:1 direktan prenos — oprez na Butterfly/Pec Deck • Pauze 3 min na teškim serijama.",
         btnReadBio: "Vodič Tehnike & Poluga",
-        tDash: "Pregled & Analitika",
-        tC2: "Concept2 Veslač (Damper 10)",
-        tMusc: "Volumen po Mišićima",
-        tHist: "Dnevnik Treninga",
-        tGui: "Vodiči Tehnike (197cm)",
+        tDash: "Pregled",
+        tC2: "Veslanje",
+        tMusc: "Mišići",
+        tHist: "Dnevnik",
+        tGui: "Vodiči",
         kpiSessions: "UKUPNO TRENINGA",
         kpiSessionsSub: "U bazi (2023 - 2026)",
         kpiBench: "BENCH PRESS MAX",
-        kpiRow: "CONCEPT2 500m SPLIT PR",
+        kpiRow: "REKORD NA STVARNIH 500 m",
         kpiPull: "PULL UP (Neutral Grip)",
-        kpiBwSub: "Sa sopstvenih ~116 kg",
+        kpiBwSub: "Telesna težina zavisi od datuma mere.",
         chartHead1: "Progresija Snage i Radnog Kapaciteta",
-        chartSub1: "Pratite maksimalnu kilažu, volumen serija ili procenjeni 1RM za odabranu vežbu.",
+        chartSub1: "Bez zagrevanja. Prikazana je uvezena kilaža, bez pretpostavke o jednoj bučici ili paru. Epley 1RM je procena.",
         customRange: "Prilagođeni opseg:",
         btnResetDate: "Resetuj",
         hTonnage: "Ukupna Tonaža po Treningu (kg)",
-        subTonnage: "Težina × ponavljanja. Neasistirani zgib koristi poslednju telesnu meru do datuma treninga.",
+        subTonnage: "Radne serije: težina × ponavljanja, bez zagrevanja. Zgib bez upisane kilaže koristi prethodnu telesnu meru ako postoji. Tonaža nije ocena kvaliteta treninga.",
         hFreq: "Učestalost i Tipovi Treninga",
         subFreq: "Prikaz sesija po mesecima (Full body, HIIT, Upper, grupe mišića i ostalo).",
-        c2Title: "Concept2 Veslač • Anaerobni Sprintovi & VO2 Max",
-        c2Desc: "Milanov standardni HIIT protokol: 1 km zagrevanje + 4x500 m sprint serije sa tačno 2 minuta aktivne pauze. Ciljni tempo: 1:48–1:50/500m sa finišem ispod 1:45.",
+        c2Title: "Veslanje • intervali, tempo i obim",
+        c2Desc: "Rekord se računa samo iz stvarnih deonica od 500 m. Zbir uključuje sve zabeležene deonice. Damper nije mera intenziteta; pauze i drag faktor nisu poznati ako nisu upisani u beleškama.",
         c2TotalDist: "UKUPNO PREVESLANO",
         c2Sessions: "U 22 HIIT Sesije",
         c2PaceTitle: "Istorijat 500m Sprint Pejsa (mm:ss)",
         c2PaceDesc: "Prikaz brzine na 500m intervalima kroz vreme. Niža vrednost = veća brzina i snaga.",
-        c2WattsTitle: "Izlazna Snaga (Watts) & Kalorije/Sat",
-        c2WattsDesc: "Preračunata stvarna snaga po formuli: Watts = 2.80 / (Pace_seconds / 500)³",
+        c2WattsTitle: "Izračunata prosečna snaga intervala",
+        c2WattsDesc: "Iz tempa najboljeg stvarnog 500 m intervala: W = 2,80 / (s/500)³. Nije vršna snaga zaveslaja. kcal/h je procena, ne izmerena potrošnja.",
         c2CalcTitle: "Interaktivni Concept2 PM5 Kalkulator Snage",
-        c2CalcSub: "Izračunajte snagu u vatima, tempo i projekciju na 2000m na osnovu 500m vremena.",
+        c2CalcSub: "Prosek snage iz vremena na 500 m. Projekcija 2000 m pretpostavlja isti tempo bez odmora; nije prognoza rezultata.",
         lblC2InputTime: "500m Vreme (sekunde):",
         lblC2Split: "Prikaz Pejsa:",
         lblC2Watts: "Snaga (Watts):",
         lblC2Proj: "Projekcija 2000m:",
-        c2TableTitle: "Poslednje Sesije na Veslaču (Damper 10)",
+        c2TableTitle: "Sesije veslanja u izabranom periodu",
         mTitle: "Balans Mišićnih Grupa i Hipertrofija Gornjeg Dela Tela",
-        mDesc: "Milanov primarni cilj: Održavanje i izgradnja guste mišićne mase sa fokusom na prsa, leđa i ramena uz čuvanje tetiva desnog lakta.",
+        mDesc: "Izabrani period, bez serija označenih kao warmup. Svaka vežba ide u jednu primarnu grupu; sekundarni mišići se ne sabiraju zasebno. Kardio i mobilnost nisu radne serije snage.",
         mRadarTitle: "Raspodela Radnih Serija po Grupi",
         mBarTitle: "Ukupan Obim Tonaže po Grupi (kg)",
         mDetailTitle: "Detaljna Analiza po Mišićnim Partijama",
         hHistTitle: "Dnevnik Treninga & Detaljni Podaci",
         hHistDesc: "Pretražite sve zabeležene sesije, serije, kilaže i proprioceptivne napomene.",
         gMainTitle: "Biomehanički Vodiči & Prevencija Povreda Lakta",
-        gMainDesc: "Sa visinom od 197 cm i telesnom masom od 116 kg, poluge na zglobovima su znatno duže nego kod prosečnog vežbača. Ovaj vodič ima pravilo za svaku vežbu iz dnevnika: hvat, opseg i kada stati zbog desnog lakta ili ramena.",
+        gMainDesc: "Lične tehničke beleške i raniji saveti, ne procena trenutnog zdravstvenog stanja. Kilaže i rekordi u starim beleškama mogu biti istorijski. Kod bola ili povrede konsultuj stručnjaka.",
         searchPlaceholder: "Pretraži po vežbi ili naslovu...",
         filter30: "30 Dana",
-        filter90: "3 Meseca",
-        filter180: "6 Meseci",
-        filter1y: "1 Godina",
-        filterAll: "Sve Vreme",
+        filter90: "90 Dana",
+        filter180: "180 Dana",
+        filter1y: "1 god.",
+        filterAll: "Sve",
         lblFrom: "OD:",
         lblTo: "DO:",
         repsUnit: "ponavljanja",
         epleyPrefix: "Epley 1RM",
-        wattsSuffix: "W vršna snaga @ D10",
+        wattsSuffix: "W · izračunati prosek intervala",
         noRowPr: "Nema 500 m sprinta u bazi",
         tonsUnit: "t",
-        damperChip: "DAMPER ZAKUCAN NA 10",
+        damperChip: "DRAG FAKTOR: SAMO AKO JE ZABELEŽEN",
         thDate: "Datum",
         thType: "Trening",
         thDist: "Distanca",
@@ -1281,11 +1324,11 @@
         thWatts: "Prosek Vata",
         thNotes: "Napomena / Protokol",
         modalTitle: "Uvezi Hevy trening / CSV",
-        modalDesc: "Nalepi Hevy poruku (naslov, datum, pa Set 1: ...) ili izaberi CSV datoteku. Pregled ne čuva niti šalje podatke. Tek dugme „Ubaci i osveži” čuva treninge i šalje ih u Google Sheet ako je sačuvana Apps Script adresa. Prazna tabela ne briše dnevnik.",
+        modalDesc: "Nalepi Hevy poruku (naslov, datum, pa Set 1: ...) ili izaberi CSV datoteku. Pregled ne čuva niti šalje podatke. Tek dugme „Sačuvaj treninge” čuva treninge i šalje ih u Google Sheet ako je sačuvana Apps Script adresa. Prazna tabela ne briše dnevnik.",
         modalPaste: "Nalepi Hevy poruku ili CSV:",
         csvLabel: "Izaberi Hevy CSV datoteku:",
         csvHelp: "Najviše 10 MB. Datoteka se čita lokalno, samo za pregled.",
-        importReplaceHelp: "Uvoz zamenjuje postojeći trening sa istim datumom i naslovom; ne dodaje serije na njega. Proveri pregled pre nego što klikneš „Ubaci i osveži”.",
+        importReplaceHelp: "Uvoz zamenjuje postojeći trening sa istim datumom i naslovom; ne dodaje serije na njega. Proveri pregled pre nego što klikneš „Sačuvaj treninge”.",
         previewFile: "Datoteka",
         previewWorkouts: "Broj treninga",
         previewSets: "Broj serija",
@@ -1298,79 +1341,79 @@
         previewNoWorkouts: "Nema prepoznatih treninga. Proveri Hevy CSV ili poruku sa naslovom, datumom i Set 1: ...",
         previewParseError: "Pregled nije mogao da se napravi. Proveri sadržaj CSV datoteke ili Hevy poruke.",
         modalCancel: "Otkaži",
-        modalParse: "Ubaci i osveži",
+        modalParse: "Sačuvaj treninge",
         techClose: "U redu, razumem",
         pastePlaceholder: "Full body A\nTuesday, Nov 03, 2026 at 5:14pm\n\nBench Press (Barbell)\nSet 1: 60 kg x 6 [Warmup]",
         appendSummary: "Jednokratno: adresa za upis u Google Sheet",
         appendHelp: "U svojoj tabeli: Extensions → Apps Script, nalepi google-apps-script/Code.gs, Deploy → Web app, Execute as: Me, Who has access: Anyone. Nalepi /exec adresu ovde. Ako skripta već radi, zameni kod i Deploy → Manage deployments → olovka → New version. Tab Mera nastaje sam; objavi ga kao CSV i nalepi tu adresu ispod. Adrese ostaju samo u ovom pregledaču."
       },
       en: {
-        profileTag: "ATHLETE 197cm / 116kg",
-        jointTag: "Elbow & Scapula: Stable",
-        conceptTag: "Concept2 Damper 10",
-        appTitle: "Milan • Training & Biomechanics",
-        appSubtitle: "Hybrid system 2–3x weekly: Progressive overload, Concept2 HIIT intervals & joint longevity.",
-        btnImport: "Import Hevy / CSV",
+        profileTag: "197 cm · weight not loaded",
+        jointTag: "Personal notes in guides",
+        conceptTag: "Hevy → Sheets",
+        appTitle: "Milan • My workouts",
+        appSubtitle: "Strength, rowing and progress — in one place.",
+        btnImport: "Add workout",
         btnSync: "Sync Google Sheets",
         bioAlert: "<strong>Biomechanical Directives:</strong> Neutral grip shields right elbow • 45° semi-neutral dumbbells on incline bench over barbell • 1:1 machine direct ratio — be cautious on Butterfly/Pec Deck • 3-min rest on heavy sets.",
         btnReadBio: "Technique & Levers Guide",
-        tDash: "Dashboard & Progression",
-        tC2: "Concept2 Rower (Damper 10)",
-        tMusc: "Muscle Group Volume",
-        tHist: "Workout History",
-        tGui: "Technique Guides (197cm)",
+        tDash: "Overview",
+        tC2: "Rowing",
+        tMusc: "Muscles",
+        tHist: "History",
+        tGui: "Guides",
         kpiSessions: "TOTAL SESSIONS",
         kpiSessionsSub: "In database (2023 - 2026)",
         kpiBench: "BENCH PRESS MAX",
-        kpiRow: "CONCEPT2 500m SPLIT PR",
+        kpiRow: "ACTUAL 500 m PR",
         kpiPull: "PULL UP (Neutral Grip)",
-        kpiBwSub: "With own ~116 kg bodyweight",
+        kpiBwSub: "Body weight depends on the measurement date.",
         chartHead1: "Strength & Work Capacity Progression",
-        chartSub1: "Track max weight, set volume or estimated 1RM for the selected exercise.",
+        chartSub1: "Excludes warm-ups. Uses the recorded load without assuming one dumbbell or a pair. Epley 1RM is an estimate.",
         customRange: "Custom Range:",
         btnResetDate: "Reset",
         hTonnage: "Total Tonnage per Workout (kg)",
-        subTonnage: "Weight × reps. An unassisted pull-up uses the last body weight logged on or before that session.",
+        subTonnage: "Working sets: weight × reps, excluding warm-ups. Pull-ups without a logged load use prior body weight when available. Tonnage is not a workout quality score.",
         hFreq: "Workout Frequency & Split Types",
         subFreq: "Monthly session count (full body, HIIT, upper, muscle-group days, and the rest).",
-        c2Title: "Concept2 Rower • Anaerobic Sprints & VO2 Max",
-        c2Desc: "Milan's standard HIIT protocol: 1 km warm-up + 4x500 m sprint intervals with strict 2-min active recovery. Target pace: 1:48–1:50/500m finishing under 1:45.",
+        c2Title: "Rowing • intervals, pace and volume",
+        c2Desc: "Records use actual 500 m pieces only. Totals include every recorded piece. Damper is not an intensity measure; rest and drag factor are unknown unless logged in the notes.",
         c2TotalDist: "TOTAL DISTANCE",
         c2Sessions: "Across 22 HIIT Sessions",
         c2PaceTitle: "500m Sprint Pace History (mm:ss)",
         c2PaceDesc: "Pace evolution across 500m intervals. Lower pace = greater speed and explosive power.",
-        c2WattsTitle: "Power Output (Watts) & Cal/Hr",
-        c2WattsDesc: "Calculated actual power using formula: Watts = 2.80 / (Pace_seconds / 500)³",
+        c2WattsTitle: "Calculated average interval power",
+        c2WattsDesc: "From the best actual 500 m interval: W = 2.80 / (s/500)³. Not peak stroke power. kcal/h is an estimate, not measured energy expenditure.",
         c2CalcTitle: "Interactive Concept2 PM5 Power Calculator",
-        c2CalcSub: "Compute wattage, split pace and projected 2000m time from 500m split time.",
+        c2CalcSub: "Average power from 500 m time. The 2000 m projection assumes the same pace with no rest; it is not a predicted performance.",
         lblC2InputTime: "500m Time (seconds):",
         lblC2Split: "Split Pace:",
         lblC2Watts: "Power (Watts):",
         lblC2Proj: "2000m Projection:",
-        c2TableTitle: "Recent Damper 10 Rowing Logs",
+        c2TableTitle: "Rowing sessions in the selected period",
         mTitle: "Muscle Group Balance & Upper Body Hypertrophy",
-        mDesc: "Milan's primary objective: Dense muscle mass maintenance with chest, back, and shoulders priority while preserving elbow tendons.",
+        mDesc: "Selected period, excluding sets marked warmup. Each exercise maps to one primary group; secondary muscles are not separately counted. Cardio and mobility are not strength working sets.",
         mRadarTitle: "Set Volume Distribution by Muscle Group",
         mBarTitle: "Total Tonnage Volume by Muscle (kg)",
         mDetailTitle: "Detailed Muscle Part Breakdown",
         hHistTitle: "Workout Log & Session Explorer",
         hHistDesc: "Search all logged workouts, set tables, weights, and proprioceptive notes.",
         gMainTitle: "Biomechanical Technique & Joint Longevity Guides",
-        gMainDesc: "At 197 cm and 116 kg the levers are long. This guide has a rule for every exercise in the log: grip, range, and when to stop for the right elbow or shoulder.",
+        gMainDesc: "Personal technique notes and earlier guidance, not an assessment of current health. Weights and records in older notes may be historical. Consult a qualified professional for pain or injury.",
         searchPlaceholder: "Search by exercise or title...",
         filter30: "30 Days",
-        filter90: "3 Months",
-        filter180: "6 Months",
+        filter90: "90 Days",
+        filter180: "180 Days",
         filter1y: "1 Year",
-        filterAll: "All Time",
+        filterAll: "All",
         lblFrom: "FROM:",
         lblTo: "TO:",
         repsUnit: "reps",
         epleyPrefix: "Epley 1RM",
-        wattsSuffix: "W peak power @ D10",
+        wattsSuffix: "W · calculated interval average",
         noRowPr: "No 500 m sprint in the log",
         tonsUnit: "t",
-        damperChip: "DAMPER LOCKED AT 10",
+        damperChip: "DRAG FACTOR: ONLY IF LOGGED",
         thDate: "Date",
         thType: "Workout",
         thDist: "Distance",
@@ -1379,11 +1422,11 @@
         thWatts: "Average Watts",
         thNotes: "Note / Protocol",
         modalTitle: "Import a Hevy workout / CSV",
-        modalDesc: "Paste the Hevy share message (title, date, then Set 1: ...) or choose a CSV file. Previewing does not save or send data. Only “Add and refresh” saves workouts and sends them to Google Sheets if an Apps Script URL is saved below. An empty sheet does not erase the log.",
+        modalDesc: "Paste the Hevy share message (title, date, then Set 1: ...) or choose a CSV file. Previewing does not save or send data. Only “Save workouts” saves workouts and sends them to Google Sheets if an Apps Script URL is saved below. An empty sheet does not erase the log.",
         modalPaste: "Paste a Hevy message or CSV:",
         csvLabel: "Choose a Hevy CSV file:",
         csvHelp: "Maximum 10 MB. The file is read locally for preview only.",
-        importReplaceHelp: "Importing replaces an existing workout with the same date and title; it does not append sets to it. Check the preview before clicking “Add and refresh”.",
+        importReplaceHelp: "Importing replaces an existing workout with the same date and title; it does not append sets to it. Check the preview before clicking “Save workouts”.",
         previewFile: "File",
         previewWorkouts: "Workouts",
         previewSets: "Sets",
@@ -1396,7 +1439,7 @@
         previewNoWorkouts: "No workouts recognized. Check the Hevy CSV or message with a title, date and Set 1: ...",
         previewParseError: "Could not create a preview. Check the CSV file or Hevy message contents.",
         modalCancel: "Cancel",
-        modalParse: "Add and refresh",
+        modalParse: "Save workouts",
         techClose: "Got it",
         pastePlaceholder: "Full body A\nTuesday, Nov 03, 2026 at 5:14pm\n\nBench Press (Barbell)\nSet 1: 60 kg x 6 [Warmup]",
         appendSummary: "One time: address that writes to Google Sheets",
@@ -1429,6 +1472,11 @@
       }
       loadLocalWorkouts();
       loadBodyLog();
+      const legacyPending = allWorkouts.filter(w => w.freshUntil && w.freshUntil > Date.now() && !TrackerSync.find(w));
+      const legacyBody = bodyLog.filter(m => m.freshUntil && m.freshUntil > Date.now() && !TrackerSync.find(m, 'body'));
+      try { if (legacyPending.length) TrackerSync.stage(legacyPending); if (legacyBody.length) TrackerSync.stage(legacyBody, 'body'); } catch (error) { console.warn(error); }
+      recoverPendingEdits();
+      if (window.TrackerUI) TrackerUI.init();
       bindAppendUrlField();
       bindBodyCsvField();
 
@@ -1443,13 +1491,13 @@
       renderWorkoutHistory(allWorkouts);
       renderTechniqueGuides();
       calculateRowingMetrics();
+      refreshEnhancements();
 
       // 4. Notify ready, then pull the published sheet without a dialog
       if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === 'function') {
         window.notebookAppApi.notifyAppReady();
       }
       syncGoogleSheets({ silent: true });
-      syncBodySheet({ silent: true });
     });
 
     /* --------------------------------------------------------------------------
@@ -1464,6 +1512,7 @@
     function applyLanguage(lang) {
       const t = I18N[lang];
       if (!t) return;
+      document.documentElement.lang = lang;
 
       // Update button highlights
       const srBtn = document.getElementById('lang-sr-btn');
@@ -1584,6 +1633,7 @@
       renderTechniqueGuides();
       renderBodyPanel();
       handleWorkoutSearch(searchInp ? searchInp.value : '');
+      refreshEnhancements();
     }
 
     function setElemText(id, text) {
@@ -1600,10 +1650,10 @@
        TAB SWITCHING
        -------------------------------------------------------------------------- */
     function switchTab(tabKey) {
-      const tabs = ['dashboard', 'concept2', 'muscles', 'history', 'guides'];
+      const tabs = ['dashboard', 'concept2', 'muscles', 'history', 'body', 'guides'];
       tabs.forEach(t => {
         const pane = document.getElementById(`tab-content-${t}`);
-        const btn = document.getElementById(`tab-${t === 'dashboard' ? 'dash' : t === 'concept2' ? 'c2' : t === 'muscles' ? 'musc' : t === 'history' ? 'hist' : 'gui'}`);
+        const btn = document.getElementById(`tab-${t === 'dashboard' ? 'dash' : t === 'concept2' ? 'c2' : t === 'muscles' ? 'musc' : t === 'history' ? 'hist' : t === 'body' ? 'body' : 'gui'}`);
         if (pane) {
           pane.style.display = (t === tabKey) ? 'flex' : 'none';
         }
@@ -1622,6 +1672,8 @@
           renderRowingAnalytics();
         } else if (tabKey === 'muscles') {
           renderMuscleAnalytics();
+        } else if (tabKey === 'body') {
+          renderBodyPanel();
         }
       };
       if (typeof requestAnimationFrame === 'function') requestAnimationFrame(refit);
@@ -1649,9 +1701,7 @@
       if (df) df.value = '';
       if (dt) dt.value = '';
 
-      renderProgressionChart();
-      renderTonnageChart();
-      renderWorkoutTypeChart();
+      refreshViews();
     }
 
     function handleCustomDateChange() {
@@ -1665,14 +1715,12 @@
           const btn = document.getElementById(`filter-${f}`);
           if (btn) btn.classList.remove('active');
         });
-        renderProgressionChart();
-        renderTonnageChart();
-        renderWorkoutTypeChart();
+        refreshViews();
       }
     }
 
     function resetDateRange() {
-      setDateFilter('all');
+      setDateFilter('30d');
     }
 
     function todayISO() {
@@ -1695,10 +1743,10 @@
 
       let start = null;
       let end = todayISO();
-      if (currentFilter === '30d') start = addDaysISO(end, -30);
-      else if (currentFilter === '90d') start = addDaysISO(end, -90);
-      else if (currentFilter === '180d') start = addDaysISO(end, -180);
-      else if (currentFilter === '1y') start = addDaysISO(end, -365);
+      if (currentFilter === '30d') start = addDaysISO(end, -29);
+      else if (currentFilter === '90d') start = addDaysISO(end, -89);
+      else if (currentFilter === '180d') start = addDaysISO(end, -179);
+      else if (currentFilter === '1y') start = addDaysISO(end, -364);
       else if (currentFilter === 'custom' && customDateStart && customDateEnd) {
         start = customDateStart;
         end = customDateEnd;
@@ -1738,6 +1786,7 @@
         w.exercises.forEach(ex => {
           if (ex.name === "Bench Press (Barbell)") {
             ex.sets.forEach(s => {
+              if (!isWorkingSet(s)) return;
               const wt = s.weight || 0;
               const reps = s.reps || 0;
               if (wt > maxBench) maxBench = wt;
@@ -1750,6 +1799,7 @@
           if (/^pull up$/i.test(ex.name || '') || /^pull up \(neutral/i.test(ex.name || '')) {
             const neutral = /neutral/i.test(ex.name || '') || /neutral/i.test(ex.notes || '');
             ex.sets.forEach(s => {
+              if (!isWorkingSet(s)) return;
               const reps = s.reps || 0;
               if (reps > maxPull) maxPull = reps;
               if (neutral && reps > maxNeutral) maxNeutral = reps;
@@ -1757,6 +1807,7 @@
           }
           if (isRowingName(ex.name)) {
             ex.sets.forEach(s => {
+              if (!isWorkingSet(s)) return;
               if (isSprint500(s) && (bestSplit === null || s.seconds < bestSplit)) bestSplit = s.seconds;
             });
           }
@@ -1822,6 +1873,8 @@
       return chosen;
     }
 
+    function isWorkingSet(set) { return WorkoutAnalytics.isWorkingSet(set); }
+
     function setLoad(exercise, set, date) {
       const own = set && set.weight !== undefined && set.weight !== null && set.weight !== '' ? Number(set.weight) : 0;
       if (own > 0) return own;
@@ -1835,10 +1888,16 @@
       const names = new Set();
       allWorkouts.forEach(w => (w.exercises || []).forEach(e => { if (e.name) names.add(e.name); }));
       const sorted = [...names].sort((a, b) => a.localeCompare(b));
-      const wanted = preferred || select.value || 'Bench Press (Barbell)';
+      let remembered = '';
+      try { remembered = localStorage.getItem('milan-tracker-selected-exercise') || ''; } catch (_) {}
+      const wanted = preferred || select.value || remembered || 'Incline Bench Press (Dumbbell)';
       select.innerHTML = sorted.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
       if (sorted.includes(wanted)) select.value = wanted;
+      else if (sorted.includes(remembered)) select.value = remembered;
+      else if (sorted.includes('Incline Bench Press (Dumbbell)')) select.value = 'Incline Bench Press (Dumbbell)';
       else if (sorted.includes('Bench Press (Barbell)')) select.value = 'Bench Press (Barbell)';
+      const query = document.getElementById('exercise-search');
+      if (query && query.value) [...select.options].forEach(o => { o.hidden = !o.text.toLowerCase().includes(query.value.toLowerCase()); });
     }
 
     function renderProgressionChart() {
@@ -1861,6 +1920,7 @@
           let vol = 0;
 
           found.sets.forEach(s => {
+            if (!isWorkingSet(s)) return;
             const wt = setLoad(found, s, w.date);
             const reps = s.reps || 0;
             if (wt > maxW) maxW = wt;
@@ -1872,14 +1932,15 @@
             }
           });
 
-          maxWeights.push(maxW);
-          est1RMs.push(Math.round(best1RM));
-          totalVolumes.push(Math.round(vol));
+          const observed = WorkoutAnalytics.compareExercise(found, null, { bodyweightOn, currentDate: w.date }).current;
+          maxWeights.push(observed.maxWeight);
+          est1RMs.push(best1RM > 0 ? Math.round(best1RM) : null);
+          totalVolumes.push(observed.strengthVolume === null ? null : Math.round(observed.strengthVolume));
         }
       });
 
       const canvas = document.getElementById('progressionChart');
-      if (!canvas) return;
+      if (!canvas || typeof Chart === 'undefined') return;
 
       if (progressionChartInst) {
         progressionChartInst.destroy();
@@ -1991,15 +2052,17 @@
         let sessionTon = 0;
         w.exercises.forEach(ex => {
           ex.sets.forEach(s => {
+            if (!isWorkingSet(s)) return;
             const load = setLoad(ex, s, w.date);
             if (load && s.reps) sessionTon += load * s.reps;
           });
         });
-        tonnages.push(Math.round(sessionTon));
+        const observed = WorkoutAnalytics.sessionSummary(w, bodyweightOn).strengthVolume;
+        tonnages.push(observed === null ? null : Math.round(observed));
       });
 
       const canvas = document.getElementById('tonnageChart');
-      if (!canvas) return;
+      if (!canvas || typeof Chart === 'undefined') return;
 
       if (tonnageChartInst) tonnageChartInst.destroy();
 
@@ -2066,7 +2129,7 @@
 
     function renderWorkoutTypeChart() {
       const canvas = document.getElementById('workoutTypeChart');
-      if (!canvas) return;
+      if (!canvas || typeof Chart === 'undefined') return;
 
       const filtered = getFilteredWorkouts();
       const months = [];
@@ -2143,7 +2206,7 @@
 
     function isSprint500(set) {
       const km = Number(set.km);
-      return km >= 0.45 && km <= 0.55 && Number(set.seconds) > 0;
+      return Math.abs(km - 0.5) <= 0.000001 && Number(set.seconds) > 0 && isWorkingSet(set);
     }
 
     function paceToWatts(seconds) {
@@ -2185,23 +2248,25 @@
 
     function collectRowingSessions() {
       const sessions = [];
-      allWorkouts.forEach(w => {
+      getFilteredWorkouts().forEach(w => {
         const rows = (w.exercises || []).filter(e => isRowingName(e.name));
         if (!rows.length) return;
         let meters = 0;
         let seconds = 0;
         let best = null;
+        let pairedMeters = 0, pairedSeconds = 0;
         const notes = [];
         rows.forEach(ex => {
           if (ex.notes) notes.push(ex.notes);
           (ex.sets || []).forEach(s => {
             if (s.km) meters += Number(s.km) * 1000;
             if (s.seconds) seconds += Number(s.seconds);
+            if (Number(s.km) > 0 && Number(s.seconds) > 0) { pairedMeters += Number(s.km) * 1000; pairedSeconds += Number(s.seconds); }
             if (isSprint500(s) && (best === null || s.seconds < best)) best = Number(s.seconds);
           });
         });
         if (meters <= 0 && seconds <= 0) return;
-        const avgSplit = meters > 0 && seconds > 0 ? (seconds / meters) * 500 : 0;
+        const avgSplit = pairedMeters > 0 ? (pairedSeconds / pairedMeters) * 500 : 0;
         sessions.push({
           date: w.date,
           title: w.title,
@@ -2244,7 +2309,7 @@
       const paceMin = paceValues.length ? Math.max(70, Math.min(...paceValues) - 4) : 80;
       const paceMax = paceValues.length ? Math.max(...paceValues) + 4 : 140;
 
-      if (paceCanvas) {
+      if (paceCanvas && typeof Chart !== 'undefined') {
         if (rowingPaceChartInst) rowingPaceChartInst.destroy();
         rowingPaceChartInst = new Chart(paceCanvas, {
           type: 'line',
@@ -2294,7 +2359,7 @@
         });
       }
 
-      if (powerCanvas) {
+      if (powerCanvas && typeof Chart !== 'undefined') {
         if (rowingPowerChartInst) rowingPowerChartInst.destroy();
         rowingPowerChartInst = new Chart(powerCanvas, {
           type: 'bar',
@@ -2414,15 +2479,16 @@
       const muscleSets = { 'Chest': 0, 'Back': 0, 'Shoulders': 0, 'Arms': 0, 'Legs': 0, 'Core': 0 };
       const muscleTonnage = { 'Chest': 0, 'Back': 0, 'Shoulders': 0, 'Arms': 0, 'Legs': 0, 'Core': 0 };
 
-      allWorkouts.forEach(w => {
+      getFilteredWorkouts().forEach(w => {
         w.exercises.forEach(ex => {
           const group = muscleGroup(ex.name);
           if (muscleSets[group] === undefined) {
             muscleSets[group] = 0;
             muscleTonnage[group] = 0;
           }
-          muscleSets[group] += (ex.sets || []).length;
+          muscleSets[group] += (ex.sets || []).filter(isWorkingSet).length;
           ex.sets.forEach(s => {
+            if (!isWorkingSet(s)) return;
             const load = setLoad(ex, s, w.date);
             if (load && s.reps) muscleTonnage[group] += load * s.reps;
           });
@@ -2439,7 +2505,7 @@
       const setData = strengthLabels.map(l => muscleSets[l] || 0);
       const tonData = labels.map(l => Math.round(muscleTonnage[l] || 0));
 
-      if (radarCanvas) {
+      if (radarCanvas && typeof Chart !== 'undefined') {
         if (muscleRadarChartInst) muscleRadarChartInst.destroy();
         muscleRadarChartInst = new Chart(radarCanvas, {
           type: 'radar',
@@ -2470,7 +2536,7 @@
         });
       }
 
-      if (barCanvas) {
+      if (barCanvas && typeof Chart !== 'undefined') {
         if (muscleBarChartInst) muscleBarChartInst.destroy();
         muscleBarChartInst = new Chart(barCanvas, {
           type: 'bar',
@@ -2520,89 +2586,7 @@
        WORKOUT HISTORY LIST & SEARCH
        -------------------------------------------------------------------------- */
     function renderWorkoutHistory(workouts) {
-      const feed = document.getElementById('workout-feed');
-      if (!feed) return;
-
-      const isSr = currentLanguage === 'sr';
-
-      if (workouts.length === 0) {
-        feed.innerHTML = `
-          <div class="well" style="text-align: center; padding: var(--space-xl);">
-            <p style="color: var(--on-surface-variant);">${isSr ? 'Nema pronađenih treninga za date parametre.' : 'No workouts found matching criteria.'}</p>
-          </div>
-        `;
-        return;
-      }
-
-      const sorted = [...workouts].sort((a, b) => new Date(b.date) - new Date(a.date));
-
-      feed.innerHTML = sorted.map(w => {
-        let totalTon = 0;
-        let exerciseSummary = [];
-
-        w.exercises.forEach(ex => {
-          let sCount = ex.sets.length;
-          exerciseSummary.push(`${ex.name} (${sCount})`);
-          ex.sets.forEach(s => {
-            const load = setLoad(ex, s, w.date);
-            if (load && s.reps) totalTon += load * s.reps;
-          });
-        });
-
-        return `
-          <article class="panel" style="padding: var(--space-md);">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: var(--space-sm); margin-bottom: var(--space-xs);">
-              <div>
-                <div style="display: flex; align-items: center; gap: var(--space-xs);">
-                  <span class="status-chip-cyan status-chip tabular-val">${escapeHtml(w.date)}</span>
-                  <span class="status-chip tabular-val">${w.durationMinutes ? escapeHtml(w.durationMinutes) + ' min' : '—'}</span>
-                </div>
-                <h3 style="margin-top: 4px; font-size: 1.15rem;">${escapeHtml(w.title)}</h3>
-                ${w.notes ? `<p style="color: var(--on-surface-variant); font-size: 0.8125rem; margin: 4px 0 0;">${escapeHtml(w.notes)}</p>` : ''}
-              </div>
-              <div style="text-align: right;">
-                <span class="data-label">${isSr ? 'OBIM SESIJE' : 'SESSION VOLUME'}</span>
-                <div class="tabular-val" style="font-weight: 700; color: var(--primary); font-size: 1.1rem;">
-                  ${totalTon > 0 ? (totalTon + ' kg') : 'HIIT / Cardio'}
-                </div>
-              </div>
-            </div>
-
-            <!-- Exercises list summary -->
-            <div style="display: flex; flex-wrap: wrap; gap: 4px; margin-top: var(--space-sm); margin-bottom: var(--space-sm);">
-              ${w.exercises.map(ex => `
-                <span class="btn-chip" style="font-size: 0.72rem; cursor: default;">
-                  ${escapeHtml(ex.name)}: <strong>${ex.sets.length}s</strong>
-                </span>
-              `).join('')}
-            </div>
-
-            <!-- Expandable detail view -->
-            <details style="margin-top: var(--space-xs); border-top: var(--hairline); padding-top: var(--space-xs);">
-              <summary style="font-size: 0.8125rem; color: var(--primary); cursor: pointer; padding: 4px 0;">
-                ${isSr ? 'Prikaži detaljne serije i kilaže...' : 'Show full set breakdown & weights...'}
-              </summary>
-              <div style="margin-top: var(--space-sm); display: flex; flex-direction: column; gap: var(--space-xs);">
-                ${w.exercises.map(ex => `
-                  <div class="well" style="padding: var(--space-xs) var(--space-sm); font-size: 0.8125rem;">
-                    <div style="display: flex; justify-content: space-between; font-weight: 600; color: var(--on-surface);">
-                      <span>${escapeHtml(ex.name)}</span>
-                      ${ex.notes ? `<span class="status-chip-warn status-chip" style="font-size: 0.65rem;">${escapeHtml(ex.notes)}</span>` : ''}
-                    </div>
-                    <div style="color: var(--on-surface-variant); font-family: var(--font-label); margin-top: 2px;">
-                      ${ex.sets.map((s, idx) => formatSetLabel(s, idx, isUnassistedPull(ex.name) ? setLoad(ex, s, w.date) : 0)).join(' ')}
-                    </div>
-                  </div>
-                `).join('')}
-              </div>
-            </details>
-          </article>
-        `;
-      }).join('');
-
-      if (window.lucide && typeof window.lucide.createIcons === 'function') {
-        window.lucide.createIcons();
-      }
+      if (window.TrackerUI) TrackerUI.renderHistory(workouts);
     }
 
     function formatSetLabel(s, idx, carried) {
@@ -2612,25 +2596,14 @@
       else if (carried) parts.push(`${carried}kg`);
       if (s.reps) parts.push(`× ${s.reps}`);
       if (s.km) parts.push(`${s.km}km`);
-      if (s.seconds) parts.push(`${s.seconds}s`);
+      if (s.seconds) parts.push(formatDuration(s.seconds));
       if (s.km && s.seconds) parts.push(formatPace((s.seconds / s.km) * 0.5));
       if (s.type && s.type !== 'normal') parts.push(escapeHtml(s.type));
       return `[#${idx + 1}: ${parts.length ? parts.join(' ') : '—'}]`;
     }
 
     function handleWorkoutSearch(query) {
-      if (!query || query.trim() === '') {
-        renderWorkoutHistory(allWorkouts);
-        return;
-      }
-      const q = query.toLowerCase();
-      const filtered = allWorkouts.filter(w => {
-        if (w.title.toLowerCase().includes(q)) return true;
-        if ((w.notes || '').toLowerCase().includes(q)) return true;
-        if (w.date.includes(q)) return true;
-        return w.exercises.some(e => e.name.toLowerCase().includes(q) || (e.notes || '').toLowerCase().includes(q));
-      });
-      renderWorkoutHistory(filtered);
+      if (window.TrackerUI) TrackerUI.setHistoryQuery(query);
     }
 
     /* --------------------------------------------------------------------------
@@ -3671,39 +3644,63 @@
     let hevyFileReadId = 0;
     let hevyFileReading = false;
     let hevyPreview = { fileName: '', messageKey: '', counts: null };
+    let hevySaving = false;
 
     function renderHevyImportPreview() {
       const preview = document.getElementById('hevy-import-preview');
       const button = document.getElementById('btn-modal-parse');
-      if (button) button.disabled = hevyFileReading || Boolean(hevyPreview.messageKey);
+      const diagnostic = hevyPreview.diagnostic;
+      const check = document.getElementById('confirm-replacements');
+      if (button) button.disabled = hevySaving || hevyFileReading || Boolean(hevyPreview.messageKey) || !diagnostic || !diagnostic.validForSave || Boolean(diagnostic.replacements && !(check && check.checked));
       if (!preview) return;
       const t = I18N[currentLanguage];
       const lines = [];
       if (hevyPreview.fileName) lines.push(`${t.previewFile}: ${hevyPreview.fileName}`);
-      if (hevyPreview.counts) {
-        lines.push(`${t.previewWorkouts}: ${hevyPreview.counts.workouts} • ${t.previewSets}: ${hevyPreview.counts.sets}`);
-      }
+      if (hevyPreview.counts) lines.push(`${t.previewWorkouts}: ${hevyPreview.counts.workouts} • ${t.previewSets}: ${hevyPreview.counts.sets}`);
       if (hevyPreview.messageKey) lines.push(t[hevyPreview.messageKey]);
+      if (diagnostic) {
+        lines.push(srText(`Ulaz: ${diagnostic.inputSets} serija / redova · Prepoznato: ${diagnostic.parsedSets}`, `Input: ${diagnostic.inputSets} sets / rows · Parsed: ${diagnostic.parsedSets}`));
+        if (diagnostic.replacements) lines.push(srText(`Zameniće se ${diagnostic.replacements} postojećih treninga. Potvrdi polje ispod.`, `${diagnostic.replacements} existing workouts will be replaced. Confirm the checkbox below.`));
+        if (diagnostic.errors.length) lines.push(srText('Uvoz je zaustavljen: nepotpun ili neispravan unos. Ispravi označene redove.', 'Import blocked: incomplete or invalid input. Correct the highlighted rows.'));
+      }
       if (lines.length) lines.push(t.previewOnly);
-      preview.textContent = lines.join('\n');
+      preview.innerHTML = lines.map(line => `<p>${escapeHtml(line)}</p>`).join('');
+      if (diagnostic) {
+        const messages = diagnostic.issues.filter(issue => issue.severity === 'error').slice(0, 12);
+        const translations = { SHARE_SET: 'Neprepoznata ili neispravna serija', SHARE_DATE: 'Neispravan datum ili vreme', SHARE_DATE_MISSING: 'Serija nema prepoznat datum', NUMBER_INVALID: 'Neispravna brojčana vrednost', DATE_INVALID: 'Neispravan datum', SET_COUNT_MISMATCH: 'Broj ulaznih i prepoznatih serija nije isti', CSV_COLUMNS: 'Neodgovarajući broj kolona', CSV_QUOTE: 'Neispravni navodnici u CSV-u', UNPARSED_ROW: 'Red nije u potpunosti prepoznat', SET_EMPTY: 'Serija nema merljive podatke', EXERCISE_EMPTY: 'Nedostaje naziv vežbe', NO_WORKOUTS: 'Nema potpunih treninga' };
+        if (messages.length) preview.innerHTML += '<ul class="import-errors">' + messages.map(issue => `<li>${escapeHtml(currentLanguage === 'sr' ? (issue.line ? `Red ${issue.line}: ` : '') + (translations[issue.code] || issue.message) : issue.message)}${issue.source ? `<br><code>${escapeHtml(issue.source.slice(0, 220))}</code>` : ''}</li>`).join('') + '</ul>';
+      }
       preview.style.display = lines.length ? 'block' : 'none';
-      preview.style.color = hevyPreview.messageKey && !hevyFileReading ? 'var(--warning)' : 'var(--on-surface)';
+      preview.style.color = diagnostic && diagnostic.errors.length || hevyPreview.messageKey && !hevyFileReading ? 'var(--warning)' : 'var(--on-surface)';
+      const replacement = document.getElementById('replacement-check');
+      if (replacement) replacement.hidden = !(diagnostic && diagnostic.replacements);
+      setElemText('replacement-label', srText('Razumem da će postojeći treninzi biti zamenjeni. Lokalna kopija prethodnog dnevnika ostaje u odeljku Izvoz.', 'I understand existing workouts will be replaced. A local pre-import backup remains available under Export.'));
+      const details = document.getElementById('preview-details');
+      if (details) {
+        const workouts = hevyPreview.workouts || [];
+        details.innerHTML = workouts.slice(0, 3).map(w => {
+          const previous = allWorkouts.find(old => old.date === w.date && old.title === w.title);
+          const count = value => value.exercises.reduce((n, e) => n + e.sets.length, 0);
+          return `<details class="well"><summary>${escapeHtml(w.title)} · ${escapeHtml(w.date)} · ${count(w)} ${srText('serija', 'sets')}${previous ? ' · ' + srText('ZAMENA', 'REPLACEMENT') : ''}</summary>${previous ? `<p class="import-warnings">${srText('Prethodno', 'Previous')}: ${count(previous)} ${srText('serija', 'sets')} → ${count(w)}. ${srText('Zamena celog treninga, ne dopuna.', 'Whole-workout replacement, not an append.')}</p>` : ''}<ul>${w.exercises.map(e => `<li><strong>${escapeHtml(e.name)}</strong> · ${e.sets.length} ${srText('serija', 'sets')}<br>${e.sets.map((set, i) => escapeHtml(formatSetLabel(set, i, 0))).join('<br>')}</li>`).join('')}</ul></details>`;
+        }).join('') + (workouts.length > 3 ? `<p class="enh-muted">${srText('Još treninga u datoteci', 'More workouts in this file')}: ${workouts.length - 3}</p>` : '');
+      }
     }
 
     function refreshHevyImportPreview() {
       const input = document.getElementById('hevy-raw-input');
-      hevyPreview.messageKey = '';
-      hevyPreview.counts = null;
+      hevyPreview.messageKey = ''; hevyPreview.counts = null; hevyPreview.diagnostic = null; hevyPreview.workouts = [];
+      const check = document.getElementById('confirm-replacements'); if (check) check.checked = false;
       const raw = input ? input.value.trim() : '';
       if (raw) {
         try {
-          const workouts = dedupeWorkouts(parseHevyRaw(raw));
+          const parsed = parseHevyRaw(raw);
+          const diagnostic = TrackerDataTools.diagnostics(raw, parsed, { existingWorkouts: allWorkouts });
+          const workouts = dedupeWorkouts(parsed);
           const sets = workouts.reduce((total, workout) => total + workout.exercises.reduce((sum, exercise) => sum + exercise.sets.length, 0), 0);
           hevyPreview.counts = { workouts: workouts.length, sets };
+          hevyPreview.diagnostic = diagnostic; hevyPreview.workouts = workouts;
           if (!workouts.length) hevyPreview.messageKey = 'previewNoWorkouts';
-        } catch (err) {
-          hevyPreview.messageKey = 'previewParseError';
-        }
+        } catch (err) { hevyPreview.messageKey = 'previewParseError'; }
       }
       renderHevyImportPreview();
     }
@@ -3779,81 +3776,42 @@
     async function parseAndSaveHevyInput() {
       const input = document.getElementById('hevy-raw-input');
       const status = document.getElementById('hevy-parse-status');
-      if (!input || !status) return;
-      if (hevyFileReading || hevyPreview.messageKey) return;
-      const isSr = currentLanguage === 'sr';
-
+      if (!input || !status || hevyFileReading || hevySaving) return;
       const raw = input.value.trim();
-      if (!raw) {
-        const savedUrl = rememberAppendUrl(false);
-        status.style.display = 'block';
-        if (savedUrl) {
-          status.style.color = 'var(--tertiary)';
-          status.textContent = isSr
-            ? 'Adresa za Sheet je sačuvana u ovom pregledaču. Hevy poruku nalepi tek kad ubacuješ trening.'
-            : 'The Sheet address is saved in this browser. Paste a Hevy message when you add a workout.';
-        } else {
-          status.style.color = 'var(--error)';
-          status.textContent = isSr
-            ? 'Tekst u velikom polju je samo primer. Nalepi pravu Hevy poruku, ili celu /exec adresu ispod.'
-            : 'The text in the large box is only an example. Paste a real Hevy message, or the full /exec address below.';
-        }
-        return;
-      }
-
+      const show = (message, color = 'var(--tertiary)') => { status.style.display = 'block'; status.style.color = color; status.textContent = message; };
+      if (!raw) { rememberAppendUrl(true); return; }
+      hevySaving = true; renderHevyImportPreview();
       try {
-        const parsedWorkouts = dedupeWorkouts(parseHevyRaw(raw));
-        if (parsedWorkouts.length === 0) {
-          status.style.display = 'block';
-          status.style.color = 'var(--warning)';
-          status.textContent = isSr
-            ? 'Format nije prepoznat. Nalepi Hevy poruku: naslov, datum, pa Set 1: ...'
-            : 'Format not recognized. Paste the Hevy message: title, date, then Set 1: ...';
-          return;
+        const parsed = parseHevyRaw(raw);
+        const diagnostic = TrackerDataTools.diagnostics(raw, parsed, { existingWorkouts: allWorkouts });
+        hevyPreview.diagnostic = diagnostic;
+        hevyPreview.workouts = dedupeWorkouts(parsed);
+        const check = document.getElementById('confirm-replacements');
+        if (!diagnostic.validForSave || diagnostic.replacements && !(check && check.checked)) {
+          show(srText('Ništa nije sačuvano. Ispravi pregled ili potvrdi zamenu postojećih treninga.', 'Nothing saved. Correct the preview or confirm replacement of existing workouts.'), 'var(--warning)'); return;
         }
-
-        const { added, updated } = upsertParsedWorkouts(parsedWorkouts);
-        saveState();
-        refreshViews();
-        input.value = '';
-        hevyPreview = { fileName: '', messageKey: '', counts: null };
-        refreshHevyImportPreview();
-
-        const names = parsedWorkouts.length > 3
-          ? (isSr ? `${parsedWorkouts.length} treninga` : `${parsedWorkouts.length} workouts`)
-          : parsedWorkouts.map(w => `${w.title} (${w.date})`).join(', ');
-        const onSite = isSr
-          ? (parsedWorkouts.length > 1 ? `${names} su na sajtu` : `${names} je na sajtu`)
-          : (parsedWorkouts.length > 1 ? `${names} are on the site` : `${names} is on the site`);
-        const counts = isSr
-          ? `${added} novo, ${updated} ažurirano`
-          : `${added} new, ${updated} updated`;
-        const appendUrl = getAppendUrl();
-        status.style.display = 'block';
-        status.style.color = 'var(--tertiary)';
-        if (!appendUrl) {
-          const setup = document.getElementById('sheet-append-setup');
-          if (setup) setup.open = true;
-          status.textContent = isSr
-            ? `${onSite} (${counts}). Da bi isti redovi ušli u Google Sheet, jednom nalepi Apps Script adresu ispod.`
-            : `${onSite} (${counts}). Paste the Apps Script address below once so the same rows also go into Google Sheets.`;
-          return;
+        const drafts = dedupeWorkouts(parsed).map(w => preserveWorkoutMetadata(w, allWorkouts.find(old => old.date === w.date && old.title === w.title)));
+        if (diagnostic.replacements) importBackupSnapshot();
+        TrackerSync.stage(drafts); // Durable before mutating the UI or submitting anything.
+        const { added, updated } = upsertParsedWorkouts(drafts);
+        await saveState(); refreshViews();
+        input.value = ''; hevyPreview = { fileName: '', messageKey: '', counts: null }; refreshHevyImportPreview();
+        const label = srText(`Lokalno sačuvano: ${added} novih, ${updated} zamenjenih treninga.`, `Saved on this device: ${added} new, ${updated} replaced workouts.`);
+        const url = getAppendUrl();
+        if (!url) {
+          const setup = document.getElementById('sheet-append-setup'); if (setup) setup.open = true;
+          show(label + ' ' + srText('Čeka upis u tabelu. Nalepi Apps Script adresu ispod.', 'Waiting for a sheet write. Paste the Apps Script URL below.')); return;
         }
-
-        status.textContent = isSr
-          ? `${onSite}. Upisujem u Google Sheet...`
-          : `${onSite}. Writing to Google Sheets...`;
-        await postRowsToSheet(appendUrl, workoutsToSheetRows(parsedWorkouts));
+        show(label + ' ' + srText('Šaljem zahtev…', 'Submitting request…'));
+        try { await postRowsToSheet(url, workoutsToSheetRows(drafts)); TrackerSync.mark(drafts, 'sent'); }
+        catch (error) { TrackerSync.mark(drafts, 'error', 'workout', error.message); throw error; }
         await syncGoogleSheets({ silent: true });
-        status.textContent = isSr
-          ? `${onSite} (${counts}). Zahtev je poslat u Sheets. Upis nije potvrđen ovim slanjem; objavljeni CSV može kasniti. Proveri tabelu ili kasnije sinhronizuj.`
-          : `${onSite} (${counts}). The request was sent to Sheets. Submission does not confirm the write; published CSV can lag. Check the sheet or sync again later.`;
-      } catch (err) {
-        console.error("Hevy parsing error:", err);
-        status.style.display = 'block';
-        status.style.color = 'var(--error)';
-        status.textContent = (isSr ? "Greška pri raščlanjivanju: " : "Parse error: ") + err.message;
-      }
+        const pending = drafts.filter(w => TrackerSync.find(w)).length;
+        show(label + ' ' + (pending
+          ? srText(`Zahtev je poslat; ${pending} treninga čeka potvrdu čitanjem iz tabele. Podaci ostaju zaštićeni na ovom uređaju.`, `Request submitted; ${pending} workouts await readback confirmation. Data remains protected on this device.`)
+          : srText('Potvrđeno: isti podaci su pročitani iz tabele.', 'Confirmed: matching data was read back from the sheet.')));
+      } catch (error) { show(srText('Operacija nije dovršena: ', 'Operation did not complete: ') + error.message + ' ' + srText('Već sačuvani lokalni upisi ostaju u redu za potvrdu.', 'Any locally saved entries remain in the confirmation queue.'), 'var(--error)'); }
+      finally { hevySaving = false; renderHevyImportPreview(); refreshEnhancements(); }
     }
 
     function parseNum(value) {
@@ -4287,17 +4245,22 @@
       renderMuscleAnalytics();
       const searchInp = document.getElementById('workout-search-input');
       handleWorkoutSearch(searchInp ? searchInp.value : '');
+      refreshEnhancements();
     }
 
     /* --------------------------------------------------------------------------
        GOOGLE SHEETS CSV SYNCHRONIZATION
        -------------------------------------------------------------------------- */
     async function syncGoogleSheets(options = {}) {
+      const requestId = (syncGoogleSheets.requestId || 0) + 1;
+      syncGoogleSheets.requestId = requestId;
       const silent = options.silent === true;
       const syncBtn = document.getElementById('btn-sync-text');
       const syncIcon = document.getElementById('sync-icon');
       const isSr = () => currentLanguage === 'sr';
       const syncStatus = document.getElementById('sheets-sync-status');
+      if (!options.workoutsOnly) await syncBodySheet({ silent: true });
+      if (requestId !== syncGoogleSheets.requestId) return { ok: false, reason: 'superseded' };
       const setStatus = (sr, en) => { if (syncStatus) syncStatus.textContent = isSr() ? sr : en; };
       setStatus('Učitavam treninge iz Google Sheets…', 'Loading workouts from Google Sheets…');
 
@@ -4318,6 +4281,7 @@
         const response = await fetch(`${GOOGLE_SHEETS_CSV_URL}${joiner}t=${Date.now()}`, { cache: 'no-store' });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const csvText = await response.text();
+        if (requestId !== syncGoogleSheets.requestId) return { ok: false, reason: 'superseded' };
         const parsed = parseHevyRaw(csvText);
         if (!parsed.length) {
           setStatus('Tabela trenutno ne vraća treninge. Sačuvani podaci na uređaju su zadržani.', 'The sheet currently returns no workouts. Cached workouts were kept.');
@@ -4329,19 +4293,18 @@
           return;
         }
 
+        const checked = TrackerDataTools.diagnostics(csvText, parsed);
+        if (!checked.validForSave) throw new Error(srText('Objavljeni CSV nije potpun ili je neispravan. Lokalni dnevnik je zadržan.', 'Published CSV is incomplete or invalid. The local log was kept.'));
+        TrackerSync.acknowledge(parsed);
         const { added, updated } = mergeSheetWorkouts(parsed);
         saveState();
         refreshViews();
         const setCount = parsed.reduce((total, w) => total + w.exercises.reduce((sum, ex) => sum + ex.sets.length, 0), 0);
-        const time = new Date().toLocaleTimeString(isSr() ? 'sr-RS' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+        const time = new Date().toLocaleString(isSr() ? 'sr-Latn' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
         setStatus(`Pročitano iz Sheets-a: ${parsed.length} treninga · ${setCount} serija · ${time}`, `Read from Sheets: ${parsed.length} workouts · ${setCount} sets · ${time}`);
         return { ok: true, workouts: parsed };
-        if (!silent) {
-          alert(isSr()
-            ? `Sinhronizacija uspešna. Novo: ${added}, ažurirano: ${updated}. U bazi je sada ${allWorkouts.length} treninga.`
-            : `Sync successful. Added ${added}, updated ${updated}. The log now has ${allWorkouts.length} workouts.`);
-        }
       } catch (err) {
+        if (requestId !== syncGoogleSheets.requestId) return { ok: false, reason: 'superseded' };
         console.error("Sheets sync error:", err);
         setStatus(allWorkouts.length ? "Sheets trenutno nije dostupan. Prikazan je dnevnik sa ovog uređaja." : "Treninzi nisu učitani. Proveri vezu i pritisni Sinhronizuj Sheets.", allWorkouts.length ? "Sheets is unavailable. Showing the log cached on this device." : "Workouts could not load. Check the connection and press Sync Google Sheets.");
         if (!silent) {
@@ -4350,8 +4313,10 @@
             : "Error syncing Google Sheets: " + err.message);
         }
       } finally {
-        if (syncBtn) syncBtn.textContent = isSr() ? "Sinhronizuj Sheets" : "Sync Google Sheets";
-        if (syncIcon) syncIcon.classList.remove('syncing');
+        if (requestId === syncGoogleSheets.requestId) {
+          if (syncBtn) syncBtn.textContent = isSr() ? "Sinhronizuj Sheets" : "Sync Google Sheets";
+          if (syncIcon) syncIcon.classList.remove('syncing');
+        }
       }
     }
 
@@ -4361,6 +4326,23 @@
         if (workout && workout.date && workout.title) byKey.set(`${workout.date}||${workout.title}`, workout);
       });
       return [...byKey.values()];
+    }
+
+    function preserveWorkoutMetadata(workout, previous) {
+      if (!previous) return workout;
+      const merged = { ...workout, id: previous.id || workout.id };
+      ['durationMinutes', 'startTime', 'endTime', 'notes'].forEach(key => { if (!merged[key]) merged[key] = previous[key]; });
+      merged.exercises = workout.exercises.map(ex => {
+        const old = previous.exercises.find(e => e.name === ex.name);
+        if (!old) return ex;
+        const sets = ex.sets.map((set, i) => {
+          const prior = old.sets[i];
+          if (!prior || !['weight', 'reps', 'km', 'seconds'].every(key => Number(set[key] || 0) === Number(prior[key] || 0))) return set;
+          return { ...prior, ...set, type: set.type || 'normal' };
+        });
+        return { ...ex, notes: ex.notes || old.notes, sets };
+      });
+      return merged;
     }
 
     function upsertParsedWorkouts(parsedWorkouts) {
@@ -4395,7 +4377,7 @@
         const existing = allWorkouts.findIndex(w => w.date === pw.date && w.title === pw.title);
         if (existing >= 0) {
           const previous = allWorkouts[existing];
-          if (previous.freshUntil && now < previous.freshUntil) return;
+          if (TrackerSync.error() || TrackerSync.find(previous)) return;
           allWorkouts[existing] = {
             ...pw,
             durationMinutes: pw.durationMinutes || previous.durationMinutes
@@ -4493,35 +4475,22 @@
       input.addEventListener('change', () => rememberAppendUrl(true));
     }
 
+    let sheetRequestSequence = 0;
     function postRowsToSheet(url, rows, kind) {
-      return new Promise(resolve => {
-        const frameId = 'sheet-append-frame';
-        let frame = document.getElementById(frameId);
-        if (!frame) {
-          frame = document.createElement('iframe');
-          frame.id = frameId;
-          frame.name = frameId;
-          frame.hidden = true;
-          frame.setAttribute('aria-hidden', 'true');
-          document.body.appendChild(frame);
-        }
+      return new Promise((resolve, reject) => {
+        const frameId = 'sheet-append-frame-' + (++sheetRequestSequence);
+        const frame = document.createElement('iframe');
+        frame.id = frameId; frame.name = frameId; frame.hidden = true; frame.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(frame);
         const form = document.createElement('form');
-        form.method = 'POST';
-        form.action = url;
-        form.target = frameId;
-        form.acceptCharset = 'UTF-8';
-        form.style.display = 'none';
+        form.method = 'POST'; form.action = url; form.target = frameId; form.acceptCharset = 'UTF-8'; form.style.display = 'none';
         const payload = document.createElement('input');
-        payload.type = 'hidden';
-        payload.name = 'payload';
-        payload.value = JSON.stringify(kind ? { kind, rows } : { rows });
-        form.appendChild(payload);
-        document.body.appendChild(form);
-        form.submit();
-        setTimeout(() => {
-          form.remove();
-          resolve({ sent: true });
-        }, 1500);
+        payload.type = 'hidden'; payload.name = 'payload'; payload.value = JSON.stringify(kind ? { kind, rows } : { rows });
+        form.appendChild(payload); document.body.appendChild(form);
+        try { form.submit(); }
+        catch (error) { form.remove(); frame.remove(); reject(error); return; }
+        setTimeout(() => { form.remove(); resolve({ submitted: true, confirmed: false }); }, 1500);
+        setTimeout(() => frame.remove(), 60000);
       });
     }
 
@@ -4664,7 +4633,7 @@
       });
       (incoming || []).forEach(row => {
         const local = byDate.get(row.date);
-        if (local && local.freshUntil && local.freshUntil > Date.now()) return;
+        if (local && (TrackerSync.error() || TrackerSync.find(local, 'body'))) return;
         byDate.set(row.date, row);
       });
       bodyLog = [...byDate.values()].sort((a, b) => String(b.date).localeCompare(String(a.date)));
@@ -4712,6 +4681,8 @@
           if (entry[key] === '' && previous[key] !== '' && previous[key] != null) entry[key] = previous[key];
         });
       }
+      try { TrackerSync.stage([entry], 'body'); }
+      catch (error) { show(srText('Mera nije sačuvana: ', 'Measurement not saved: ') + error.message, 'var(--error)'); return; }
       bodyLog = bodyLog.filter(row => row.date !== date);
       bodyLog.push(entry);
       bodyLog.sort((a, b) => String(b.date).localeCompare(String(a.date)));
@@ -4721,6 +4692,7 @@
         if (el) el.value = '';
       });
       renderBodyPanel();
+      refreshEnhancements();
       updateKpis();
       renderProgressionChart();
       renderTonnageChart();
@@ -4730,18 +4702,20 @@
       const url = getAppendUrl();
       if (!url) {
         show(isSr
-          ? 'Mera je na sajtu. Da uđe u tab Mera, jednom nalepi Apps Script adresu u uvozu.'
-          : 'Saved on the site. Paste the Apps Script address in the import dialog once so it also lands in the Mera tab.',
+          ? 'Mera je sačuvana na ovom uređaju i čeka upis u tabelu. Nalepi Apps Script adresu u uvozu.'
+          : 'Saved on this device and waiting for a sheet write. Paste the Apps Script address in the import dialog.',
           'var(--tertiary)');
         return;
       }
       show(isSr ? 'Mera je na sajtu. Upisujem tab Mera...' : 'Saved on the site. Writing the Mera tab...', 'var(--tertiary)');
-      postRowsToSheet(url, [entry], 'body').then(() => {
-        show(isSr
-          ? 'Mera je na sajtu i poslata u tab Mera. Na telefonu je vidiš kad osvežiš stranicu. Ako je nema odmah, sačekaj minut: objavljeni CSV kasni.'
-          : 'Saved on the site and sent to the Mera tab. Refresh the page on the phone to see it. If it is missing at first, wait a minute: the published CSV lags.',
-          'var(--tertiary)');
-      });
+      postRowsToSheet(url, [entry], 'body').then(async () => {
+        TrackerSync.mark([entry], 'sent', 'body');
+        await syncBodySheet({ silent: true });
+        show(TrackerSync.find(entry, 'body')
+          ? srText('Mera je sačuvana lokalno; zahtev je poslat, ali tabela još nije potvrdila isti upis. Ostaje u redu za potvrdu.', 'Measurement saved locally; request submitted, but matching data has not returned from the sheet. It remains pending.')
+          : srText('Mera je potvrđena čitanjem istih podataka iz tabele.', 'Measurement confirmed by reading matching data from the sheet.'), 'var(--tertiary)');
+        renderOutboxStatus();
+      }).catch(error => { TrackerSync.mark([entry], 'error', 'body', error.message); renderOutboxStatus(); show(srText('Slanje nije uspelo. Mera ostaje lokalno sačuvana.', 'Submission failed. The measurement remains saved locally.'), 'var(--error)'); });
     }
 
     function bodyCsvHeader(text) {
@@ -4788,12 +4762,15 @@
     }
 
     async function syncBodySheet(options) {
+      const requestId = (syncBodySheet.requestId || 0) + 1;
+      syncBodySheet.requestId = requestId;
       const preferred = getBodyCsvUrl();
       const urls = preferred === BODY_SHEETS_CSV_URL ? [preferred] : [preferred, BODY_SHEETS_CSV_URL];
       let last = { ok: false, reason: 'missing' };
       for (const url of urls) {
         if (!url) continue;
         last = await readBodyCsv(url, options);
+        if (requestId !== syncBodySheet.requestId) return { ok: false, reason: 'superseded' };
         if (last.ok) return last;
         if (last.reason !== 'workout') return last;
       }
@@ -4801,15 +4778,19 @@
     }
 
     async function readBodyCsv(url, options) {
+      const requestId = (readBodyCsv.requestId || 0) + 1;
+      readBodyCsv.requestId = requestId;
       try {
         const response = await fetch(`${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}`, { cache: 'no-store' });
         if (!response.ok) return { ok: false, reason: 'http' };
         const text = await response.text();
+        if (requestId !== readBodyCsv.requestId) return { ok: false, reason: 'superseded' };
         if (!text.trim()) return { ok: false, reason: 'empty' };
         const header = bodyCsvHeader(text);
         if (header.includes('workout') || header.includes('exercise')) return { ok: false, reason: 'workout' };
         const parsed = parseBodyCsv(text);
         if (!parsed.length && !header.includes('date')) return { ok: false, reason: 'shape' };
+        TrackerSync.acknowledge(parsed, 'body');
         mergeBodyRows(parsed);
         renderBodyPanel();
         updateKpis();
@@ -4818,6 +4799,7 @@
         renderMuscleAnalytics();
         const search = document.getElementById('workout-search-input');
         handleWorkoutSearch(search ? search.value : '');
+        refreshEnhancements();
         return { ok: true, count: parsed.length };
       } catch (e) {
         if (!(options && options.silent)) console.warn('Body sheet sync failed', e);
@@ -4902,7 +4884,7 @@
         { key: 'arm', label: isSr ? 'Ruka (cm)' : 'Arm (cm)', color: '#87d69b', axis: 'y1' },
         { key: 'leg', label: isSr ? 'Noga (cm)' : 'Leg (cm)', color: '#f08c70', axis: 'y1' }
       ].filter(item => rows.some(row => row[item.key] !== '' && row[item.key] != null));
-      if (!canvas || !chartBox || !series.length || typeof Chart === 'undefined') {
+      if (!canvas || !chartBox || !series.length || rows.length < 2 || typeof Chart === 'undefined') {
         if (chartBox) chartBox.style.display = 'none';
         if (bodyChartInst) {
           bodyChartInst.destroy();

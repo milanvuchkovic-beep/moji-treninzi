@@ -1,0 +1,86 @@
+/* TrackerUI additions only. Reuses the host's dark surface/text/accent tokens. */
+:where(#home-summary, #latest-workout, #exercise-focus, #workout-feed, #workout-detail-modal) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tracker-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
+.tracker-stat, .tracker-card {
+  background: var(--surface-container-low, #111a1e);
+  border: 1px solid var(--outline-variant, #213138);
+  border-radius: var(--rounded-lg, .75rem);
+  padding: 1rem;
+  min-width: 0;
+}
+.tracker-stat { display: flex; flex-direction: column; justify-content: space-between; gap: .5rem; }
+.tracker-stat span { color: var(--on-surface-variant, #94a8b0); font-size: .75rem; }
+.tracker-stat strong { color: var(--on-surface, #edf3f5); font-size: clamp(1.1rem, 2.3vw, 1.65rem); font-variant-numeric: tabular-nums; line-height: 1.3; }
+.tracker-card h3 { margin: .5rem 0; font-size: 1.05rem; }
+.tracker-muted, .tracker-meta { color: var(--on-surface-variant, #94a8b0); font-size: .82rem; line-height: 1.6; }
+.tracker-meta { font-variant-numeric: tabular-nums; }
+.tracker-footnote { margin: .65rem 0 0; font-size: .73rem; }
+.tracker-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.tracker-button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--outline, #38515c);
+  border-radius: var(--rounded, .5rem);
+  background: var(--surface-container, #152024);
+  color: var(--primary, #63c7d6);
+  padding: .5rem .75rem;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: inherit;
+  font-size: .8rem;
+  line-height: 1.4;
+  cursor: pointer;
+  text-align: start;
+}
+.tracker-button:hover, .tracker-button[aria-pressed="true"] { background: var(--primary-container, #163840); border-color: var(--primary, #63c7d6); }
+.tracker-button:focus-visible, #workout-detail-modal :focus-visible { outline: 2px solid var(--focus, #63c7d6); outline-offset: 3px; }
+.tracker-month { font-size: .85rem; color: var(--on-surface-variant, #94a8b0); margin: 1rem 0 .25rem; text-transform: capitalize; }
+.tracker-empty { margin: 0; padding: 1.5rem 1rem; border: 1px dashed var(--outline, #38515c); border-radius: .75rem; color: var(--on-surface-variant, #94a8b0); font-size: .9rem; }
+.tracker-note { border-inline-start: 2px solid var(--primary, #63c7d6); padding: .75rem; background: var(--surface-container-low, #111a1e); font-size: .82rem; color: var(--on-surface-variant, #94a8b0); }
+.tracker-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.tracker-pair > *, .tracker-trend > li > * { min-width: 0; }
+.tracker-exercise { margin-top: 1.25rem; border-top: 1px solid var(--outline-variant, #213138); padding-top: .75rem; }
+.tracker-exercise h3, .tracker-exercise h4 { font-size: .95rem; margin: .5rem 0; }
+.tracker-sets { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.tracker-sets th, .tracker-sets td { padding: .65rem .45rem; border-bottom: 1px solid var(--outline-variant, #213138); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+.tracker-sets th:first-child { width: 30%; }
+.tracker-sets thead { color: var(--on-surface-variant, #94a8b0); }
+.tracker-sets small { display: block; margin-top: .25rem; color: var(--on-surface-variant, #94a8b0); }
+.tracker-badge { display: block; width: fit-content; max-width: 100%; border: 1px solid var(--outline, #38515c); padding: .1rem .3rem; margin-top: .2rem; border-radius: .3rem; color: var(--on-surface-variant, #94a8b0); font-size: .65rem; font-weight: 400; }
+.tracker-sync { display: inline-block; margin-top: .5rem; padding: .2rem .45rem; border: 1px solid var(--outline, #38515c); border-radius: .3rem; color: var(--on-surface-variant, #94a8b0); font-size: .72rem; }
+.tracker-trend { padding-inline-start: 1.25rem; }
+.tracker-trend li { padding: .35rem 0; }
+.tracker-trend li span { display: block; font-size: .75rem; color: var(--on-surface-variant, #94a8b0); margin-top: .25rem; }
+.tracker-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+#workout-detail-modal[hidden] { display: none !important; }
+#workout-detail-modal.tracker-dialog-open {
+  position: fixed; inset: 0; z-index: 1500; align-items: center; justify-content: center;
+  padding: 1rem; overflow-y: auto; overscroll-behavior: contain;
+  background: rgb(0 0 0 / .72); max-width: 100vw; color: var(--on-surface, #edf3f5);
+}
+#workout-detail-modal.tracker-dialog-open > :not(button):not(#workout-detail-title):not(#workout-detail-body) {
+  min-width: 0; max-width: min(860px, 100%); max-height: calc(100dvh - 2rem); overflow-y: auto;
+  padding: 1.25rem; border: 1px solid var(--outline, #38515c); border-radius: .75rem; background: var(--surface-container, #152024);
+}
+#workout-detail-modal.tracker-dialog-open:not(:has(> #workout-detail-body)) { flex-direction: column; }
+#workout-detail-modal.tracker-dialog-open:has(> #workout-detail-body) { flex-direction: column; justify-content: flex-start; }
+#workout-detail-modal.tracker-dialog-open > #workout-detail-title,
+#workout-detail-modal.tracker-dialog-open > #workout-detail-body { width: min(860px, 100%); background: var(--surface-container, #152024); padding: 1rem; margin: 0; }
+#workout-detail-modal.tracker-dialog-open > #workout-detail-body { max-height: calc(100dvh - 10rem); overflow-y: auto; }
+dialog#workout-detail-modal.tracker-dialog-open { margin: auto; inset: 1rem; width: min(860px, calc(100vw - 2rem)); height: fit-content; max-height: calc(100dvh - 2rem); border: 1px solid var(--outline, #38515c); border-radius: .75rem; background: var(--surface-container, #152024); }
+dialog#workout-detail-modal::backdrop { background: rgb(0 0 0 / .72); }
+@media (max-width: 680px) {
+  .tracker-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  .tracker-stat, .tracker-card { padding: .8rem; }
+  .tracker-pair { grid-template-columns: minmax(0, 1fr); }
+  #workout-detail-modal.tracker-dialog-open { padding: .5rem; }
+  #workout-detail-modal.tracker-dialog-open > :not(button):not(#workout-detail-title):not(#workout-detail-body) { padding: .85rem; max-height: calc(100dvh - 1rem); }
+}
+@media (prefers-reduced-motion: reduce) { .tracker-button { transition: none; } }
