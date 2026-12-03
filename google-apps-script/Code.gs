@@ -19,7 +19,7 @@
  * Zatim File → Share → Publish to web, izaberi tab Mera, CSV, i nalepi tu
  * adresu na sajtu u polje ispod /exec adrese.
  */
-var HEADER = ['Date', 'Workout', 'Exercise', 'Set', 'Weight_kg', 'Reps', 'Distance_km', 'Duration_sec', 'Notes'];
+var HEADER = ['Date', 'Workout', 'Exercise', 'Set', 'Weight_kg', 'Reps', 'Distance_km', 'Duration_sec', 'Notes', 'Workout_notes', 'Start_time', 'End_time', 'Set_type', 'RPE', 'Superset_id'];
 var BODY_HEADER = ['Date', 'Weight_kg', 'Waist_cm', 'Arm_cm', 'Leg_cm'];
 var BODY_SHEET = 'Mera';
 
@@ -65,51 +65,133 @@ function readBody_(e) {
 }
 
 function ensureHeader_(sheet) {
+  if (sheet.getMaxColumns() < HEADER.length) {
+    sheet.insertColumnsAfter(sheet.getMaxColumns(), HEADER.length - sheet.getMaxColumns());
+  }
   if (sheet.getLastRow() === 0) {
     sheet.appendRow(HEADER);
     return;
   }
   var first = sheet.getRange(1, 1, 1, HEADER.length).getValues()[0];
-  var same = HEADER.every(function(name, i) {
+  if (HEADER.every(function(name, i) { return first[i] === name; })) return;
+  var legacy = HEADER.slice(0, 9).every(function(name, i) {
     return String(first[i] || '').trim().toLowerCase() === name.toLowerCase();
   });
-  if (!same) {
-    sheet.insertRowBefore(1);
-    sheet.getRange(1, 1, 1, HEADER.length).setValues([HEADER]);
-  }
+  // Upgrade the legacy header in place, never turning it into a workout row.
+  if (!legacy) sheet.insertRowBefore(1);
+  sheet.getRange(1, 1, 1, HEADER.length).setValues([HEADER]);
 }
 
 function replaceWorkouts_(sheet, rows) {
-  var clean = rows.filter(function(row) {
-    return row && row.date && row.workout && row.exercise;
+  // Reject the whole batch rather than replacing a workout with a partial import.
+  var clean = rows.map(function(row, index) {
+    var label = 'Row ' + (index + 1) + ': ';
+    if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error(label + 'invalid row');
+    var date = workoutText_(row.date, label + 'Date').trim();
+    var workout = workoutText_(row.workout, label + 'Workout').trim();
+    var exercise = workoutText_(row.exercise, label + 'Exercise').trim();
+    var parsed = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(date + 'T00:00:00Z') : null;
+    if (!parsed || isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+      throw new Error(label + 'Date must be a valid YYYY-MM-DD');
+    }
+    if (!workout || !exercise) throw new Error(label + 'Workout and Exercise are required');
+    var type = workoutText_(row.setType, label + 'Set_type').trim().toLowerCase();
+    if (type && !/^(normal|warmup|failure|dropset)$/.test(type)) throw new Error(label + 'invalid Set_type');
+    var superset = missingWorkoutValue_(row.supersetId) ? '' : row.supersetId;
+    if (typeof superset === 'number') superset = workoutNumber_(superset, label + 'Superset_id');
+    else superset = workoutText_(superset, label + 'Superset_id');
+    return [date, workout, exercise,
+      workoutNumber_(row.set, label + 'Set'),
+      workoutNumber_(row.weight, label + 'Weight_kg'),
+      workoutNumber_(row.reps, label + 'Reps'),
+      workoutNumber_(row.distance, label + 'Distance_km'),
+      workoutNumber_(row.duration, label + 'Duration_sec'),
+      workoutText_(row.notes, label + 'Notes'),
+      workoutText_(row.workoutNotes, label + 'Workout_notes'),
+      workoutText_(row.startTime, label + 'Start_time'),
+      workoutText_(row.endTime, label + 'End_time'), type,
+      workoutNumber_(row.rpe, label + 'RPE'), superset];
   });
-  var keys = {};
+  if (!clean.length) return 0;
+  var keys = Object.create(null);
   clean.forEach(function(row) {
-    keys[String(row.date) + '||' + String(row.workout)] = true;
+    keys[workoutKey_(row[0], row[1])] = true;
   });
   var tz = sheet.getParent().getSpreadsheetTimeZone();
   var values = sheet.getDataRange().getValues();
-  for (var i = values.length - 1; i >= 1; i--) {
-    var key = cellDate_(values[i][0], tz) + '||' + String(values[i][1] || '');
-    if (keys[key]) sheet.deleteRow(i + 1);
+  var previous = Object.create(null);
+  var replacedRows = [];
+  for (var i = 1; i < values.length; i++) {
+    var old = values[i];
+    var key = workoutKey_(cellDate_(old[0], tz), String(old[1] || '').trim());
+    if (!keys[key]) continue;
+    replacedRows.push(i + 1);
+    var saved = previous[key] || (previous[key] = { metadata: [], sets: Object.create(null) });
+    for (var col = 9; col <= 11; col++) {
+      if (missingWorkoutValue_(saved.metadata[col]) && !missingWorkoutValue_(old[col])) saved.metadata[col] = old[col];
+    }
+    var setKey = workoutSetKey_(old);
+    (saved.sets[setKey] || (saved.sets[setKey] = [])).push(old);
   }
-  if (!clean.length) return 0;
   var matrix = clean.map(function(row) {
-    return [
-      String(row.date),
-      String(row.workout),
-      String(row.exercise),
-      row.set === undefined || row.set === null || row.set === '' ? '' : Number(row.set),
-      row.weight === undefined || row.weight === null || row.weight === '' ? '' : Number(row.weight),
-      row.reps === undefined || row.reps === null || row.reps === '' ? '' : Number(row.reps),
-      row.distance === undefined || row.distance === null || row.distance === '' ? '' : Number(row.distance),
-      row.duration === undefined || row.duration === null || row.duration === '' ? '' : Number(row.duration),
-      row.notes ? String(row.notes) : ''
-    ];
+    var saved = previous[workoutKey_(row[0], row[1])];
+    var matches = saved && saved.sets[workoutSetKey_(row)];
+    var old = matches && matches.length ? matches.shift() : [];
+    for (var col = 9; col <= 11; col++) {
+      if (missingWorkoutValue_(row[col]) && saved && !missingWorkoutValue_(saved.metadata[col])) row[col] = saved.metadata[col];
+    }
+    // Set metadata belongs to the matching exercise + set, not to the whole workout.
+    if (missingWorkoutValue_(row[8]) && !missingWorkoutValue_(old[8])) row[8] = old[8];
+    if (missingWorkoutValue_(row[12])) {
+      var marker = String(row[8]).match(/\[(normal|warmup|failure|dropset)\]/i);
+      row[12] = marker ? marker[1].toLowerCase() : (old[12] || 'normal');
+    }
+    for (var col = 13; col <= 14; col++) {
+      if (missingWorkoutValue_(row[col]) && !missingWorkoutValue_(old[col])) row[col] = old[col];
+    }
+    return row;
   });
+  // Build and write the complete matrix first: a failed write must not erase old rows.
   var start = sheet.getLastRow() + 1;
+  var requiredRows = start + matrix.length - 1;
+  if (requiredRows > sheet.getMaxRows()) {
+    sheet.insertRowsAfter(sheet.getMaxRows(), requiredRows - sheet.getMaxRows());
+  }
   sheet.getRange(start, 1, matrix.length, HEADER.length).setValues(matrix);
+  for (var i = replacedRows.length - 1; i >= 0; i--) {
+    var end = replacedRows[i];
+    var first = end;
+    while (i > 0 && replacedRows[i - 1] === first - 1) first = replacedRows[--i];
+    sheet.deleteRows(first, end - first + 1);
+  }
   return matrix.length;
+}
+
+function missingWorkoutValue_(value) {
+  return value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
+}
+
+function workoutText_(value, label) {
+  if (missingWorkoutValue_(value)) return '';
+  if (typeof value !== 'string') throw new Error(label + ' must be text');
+  return value;
+}
+
+function workoutNumber_(value, label) {
+  if (missingWorkoutValue_(value)) return '';
+  if ((typeof value !== 'number' && typeof value !== 'string') || !isFinite(Number(value))) {
+    throw new Error(label + ' must be a finite number');
+  }
+  return Number(value);
+}
+
+function workoutKey_(date, workout) {
+  return JSON.stringify([date, workout]);
+}
+
+function workoutSetKey_(row) {
+  var set = missingWorkoutValue_(row[3]) ? '' : String(Number(row[3]));
+  return JSON.stringify([String(row[2] || '').trim(), set]);
 }
 
 function bodySheet_(ss) {
