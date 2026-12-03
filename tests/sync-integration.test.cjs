@@ -64,7 +64,7 @@ function harness(options = {}) {
     handleWorkoutSearch: noop, refreshEnhancements: noop
   });
   context.window.TrackerSync = context.TrackerSync;
-  const functions = ['todayISO', 'addDaysISO', 'getFilteredWorkouts', 'dedupeWorkouts',
+  const functions = ['todayISO', 'addDaysISO', 'getFilteredWorkouts', 'matchesWorkout', 'dedupeWorkouts',
     'preserveWorkoutMetadata', 'upsertParsedWorkouts', 'mergeSheetWorkouts', 'saveBodyLog',
     'mergeBodyRows', 'syncGoogleSheets', 'readBodyCsv'];
   vm.runInContext(functions.map(name => extractFunction(html, name)).join('\n') + '\n'

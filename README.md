@@ -11,39 +11,35 @@ Početni ekran prikazuje izabrani period, poslednji trening, radni obim i tempo 
 - **Dnevnik:** pretraga, tip treninga iz stvarnih metrika, grupisanje po mesecima i po 20 treninga uz „Učitaj još“.
 - **Mere:** poseban odeljak. Zaglavlje koristi poslednju zabeleženu težinu sa datumom, ne statičku masu ili tvrdnju o zdravstvenom stanju. Grafikon se pojavljuje tek od dva merenja.
 
-## Dodavanje treninga
+## Dodavanje i uređivanje treninga
 
 Na telefonu: Hevy → Share kao tekst → kopiraj → **Dodaj trening** → nalepi → proveri pregled → **Sačuvaj treninge**. Podržani su engleski datumi sa vremenom `16:40` ili `4:40pm`, serije u kg, ponavljanja, kilometri i trajanje. Za kompletnu istoriju izaberi Hevy `.csv`, do 10 MB.
 
 Pregled ništa ne čuva niti šalje. Prikazuje broj ulaznih i prepoznatih serija, treninge, vežbe i moguće zamene. Neprepoznata serija, neispravan broj, datum ili nepotpun CSV **zaustavljaju uvoz**, umesto da tiho sačuvaju samo prepoznati deo. Hevy nula ponavljanja je dozvoljena vrednost, ne greška celog izvoza.
 
-**Isti datum i naziv zamenjuju ceo postojeći trening**, ne dopunjavaju serije. Za zamene je potrebna izričita potvrda poljem u pregledu. Pre zamene čuva se jedna lokalna kopija prethodnog dnevnika, dostupna u izvozu. Sledeći uvoz sa zamenama menja tu rotirajuću kopiju. Dve istoimene sesije istog dana još nemaju zaseban stabilni identifikator.
+U **Detalji → Uredi trening** uređuju se naziv, datum, početak/kraj, beleške, vežbe i serije. Stabilni ID ostaje isti i posle promene naziva ili datuma. Svaka promena je nova, dodavana revizija; upis šalje očekivanu reviziju, pa konkurentna promena na drugom uređaju izaziva konflikt, a ne tiho prepisivanje. Sačuvani nacrt i identifikator operacije ostaju dostupni za oporavak/proveru.
+
+**U korpu** traži potvrdu za konkretan trening. Brisanje je nova revizija, nije trajno uklanjanje: stare serije i revizije ostaju u tabeli. Brisanje može da se vrati; posle potvrde vraćanje je nova revizija. Na drugom uređaju promena i stanje korpe se vide nakon **Sinhronizuj Sheets** i CSV osveženja.
 
 ## Čuvanje i potvrda tabele
 
-Novi ili zamenjeni trening prvo ulazi u trajni lokalni red upisa. I telesne mere koriste isti mehanizam. Razlikuju se:
+Lokalne izmene i Hevy upisi čuvaju se u trajnom outbox-u i ne šalju se automatski pri otvaranju aplikacije. Izmene koje čekaju slanje, čiji je ishod nepoznat ili su u konfliktu ostaju dostupne; proveri ih u **Pregled izmena**. Koristi **Proveri / pošalji izmene** za izmene i **Proveri / pokušaj ponovo** za stare lokalne Hevy upise. Ponovljeni zahtev koristi isti opId, da bi se mogao bezbedno prepoznati.
 
-1. **Samo na uređaju:** lokalno sačuvano, nije poslato u tabelu.
-2. **Čeka potvrdu tabele:** formular je poslat, ali to samo po sebi nije dokaz uspešnog upisa.
-3. **Potvrđeno:** aplikacija je pročitala iste serije i dostupne metapodatke iz objavljenog CSV-a. Unos tada izlazi iz reda.
-4. **Greška slanja:** lokalni podaci ostaju dostupni za ponovni pokušaj.
+**Sinhronizuj Sheets** čita treninge i mere; CSV može kasniti nekoliko minuta. GET provere čitaju mogućnosti protokola i minimalne potvrde/statusne podatke, ne treninge. Ključ vlasnika potreban je za POST mutacije. Po želji ga zapamti lokalno; zadano je da ostane samo u trenutnoj sesiji pregledača. Lokalna trajnost i rezervne kopije i dalje zavise od podataka pregledača.
 
-Nepotvrđeni podaci ne ističu posle 15 minuta i stariji CSV ih ne prepisuje, ni posle ponovnog otvaranja stranice. Dugme **Proveri / pokušaj ponovo** najpre proverava tabelu, pa tek onda šalje preostale unose. Nema automatskog ponovnog slanja pri otvaranju aplikacije. Stariji paralelni mrežni odgovori ne mogu da pregaze noviji odgovor.
+## Aktivacija Apps Script-a (još nije urađena)
 
-**Sinhronizuj Sheets** čita treninge i mere. Objavljeni Google CSV može kasniti nekoliko minuta. Ako se upis ne potvrđuje, proveri tabelu, deployment i adresu za upis; nemoj pretpostaviti da samo čekanje znači uspeh. Skriveni formular i dalje ne vraća čitljiv odgovor Apps Script-a, pa potvrda zavisi od vraćenog CSV-a. `/exec` adresa se pamti samo u ovom pregledaču, ne u javnom kodu ili rezervnoj kopiji.
+Nova verzija Apps Script-a **nije postavljena samom objavom ovog repozitorijuma**. Dok je aktivan stari deployment, aplikacija odbija mutacije pre slanja podataka — uključujući uvoz treninga i telesne mere. Stari deployment ne koristi se kao rezervni put za upis.
 
-Lokalna trajnost zavisi od čuvanja podataka pregledača. Brisanje podataka sajta, privatna sesija, drugi uređaj ili popunjena kvota nisu zamena za rezervnu kopiju. Ako trajno lokalno čuvanje novog unosa ne uspe, upis se zaustavlja pre slanja.
+Za aktivaciju prati detaljan vodič [`google-apps-script/PODESAVANJE.md`](google-apps-script/PODESAVANJE.md): u Google Sheets Apps Script editoru zameni `Code.gs`, ručno izaberi i pokreni `setupTracker`, preuzmi privatni ključ iz log-a, sačuvaj skriptu, zatim objavi **New version** postojećeg web-app deployment-a. Potom u aplikaciji podesi `/exec` adresu i ključ u **Dnevnik → Podešavanja upisa** i proveri protokol. Skripta čuva hash ključa, a ne sam ključ; nikad ga ne stavljaj u javni repozitorijum.
 
 ## Izvoz i vraćanje
 
 U **Dnevnik → Izvoz i rezervna kopija**:
 
-- **JSON kopija:** svi lokalno učitani treninzi, telesne mere i stanje nepotvrđenih upisa, nezavisno od perioda.
-- **CSV izvoz:** sve serije, svih 15 kolona, bez obzira na filter. Beleške koje mogu biti protumačene kao spreadsheet formule dobijaju zaštitni apostrof. Za potpuno verno vraćanje i mere koristi JSON.
-- **Kopija pre poslednjeg uvoza:** preuzimanje prethodne lokalne verzije dnevnika, ako je na tom uređaju bilo zamene.
-- **Vrati JSON:** validacija, sažetak i potvrda pre lokalnog spajanja. Postojeći isti datum/naziv se zamenjuje, a ostali treninzi ostaju. Pre vraćanja čuva se lokalna prethodna kopija. Vraćeni treninzi i mere ulaze kao „samo na uređaju“; **ništa se automatski ne šalje u Sheets**. Za nameran upis koristi „Proveri / pokušaj ponovo“.
-
-JSON format je verzionisan: `{version:1,date:"ISO timestamp",data:{workouts:[],bodyLog:[]},pending:[]}`. Povratak ne zadržava staru tvrdnju da je unos potvrđen: vraćeni unosi ponovo čekaju proveru.
+- **CSV izvoz:** sve serije, svih 17 kolona: postojećih 15 plus `Workout_id` i `Revision`. Beleške koje mogu biti protumačene kao spreadsheet formule dobijaju zaštitni apostrof. Stari 15-kolonski CSV i dalje je kompatibilan za uvoz. Serverski Sheet za protokol ima 22 kolone (15 podataka + 7 polja protokola); nasleđeni 15-kolonski format i dalje podržava stari tekstualni uvoz, ali nije protokol za nove mutacije.
+- **JSON kopija:** lokalno učitani treninzi, telesne mere i stanje upisa nezavisno od perioda. Sadrži `protocolState`; može da sadrži i sirovi `mutationRecovery` tekst za oporavak oštećenog stanja. Ne sadrži vlasnički ključ ni tajne.
+- **Vrati JSON:** validira i sažima kopiju pre potvrđenog lokalnog spajanja. Oprezno čuva novije potvrđene revizije, ne čuva lažno potvrđeno stanje iz stare kopije, a tačni pending opId-i ostaju očuvani. Vraćanje/merge je lokalno — **ne šalje ništa automatski u Sheets**. Konflikte treba pregledati, ne forsirati stariju kopiju preko novije revizije.
 
 ## Značenje metrika
 
@@ -56,40 +52,15 @@ JSON format je verzionisan: `{version:1,date:"ISO timestamp",data:{workouts:[],b
 
 ## Podaci i privatnost
 
-Posle migracije 3. decembra 2026. aktivna tabela sadrži **376 treninga i 7.340 serija**, od 17. marta 2023. do 2. decembra 2026. Pri otvaranju se čita objavljeni CSV taba `gid=0`. Tab `Mera` čuva telesne mere. Stari sadržaj ostaje u skrivenom `Backup_pre_Hevy_20261203`; provereni uvoz u skrivenom `Import_Hevy_20261203`. Ti tabovi nisu aktivni izvor. Migracija nije menjala `Mera`.
+Migracija je već završena: aktivna tabela sadrži **376 treninga i 7.340 serija**, od 17. marta 2023. do 2. decembra 2026. **Ne pokreći ponovo migraciju/import kompletne istorije.** Pregled i dalje čita objavljeni CSV taba `gid=0`; tab `Mera` čuva telesne mere. Stari sadržaj je u skrivenom `Backup_pre_Hevy_20261203`, a provereni uvoz u skrivenom `Import_Hevy_20261203`. Ti tabovi nisu aktivni izvori; migracija nije menjala `Mera`.
 
-Istorija treninga nije ugrađena u trenutni HTML. `localStorage` je keš i red lokalnih upisa, ne novi javni izvor. Uklanjanje hardkodovane istorije iz aktuelnog koda ne briše istoriju ranijih Git commitova. **Repozitorijum i objavljeni CSV su i dalje javni.**
+Istorija treninga nije ugrađena u trenutni HTML. `localStorage` je keš i red lokalnih upisa, ne novi javni izvor. Uklanjanje hardkodovane istorije iz aktuelnog koda ne briše istoriju ranijih Git commitova. **Repozitorijum i objavljeni CSV ostaju javni.** Zaštićen upis ne znači privatno čitanje: nema garancije potpunog ili privatnog čitanja; GET daje mogućnosti i minimalne potvrde, dok je CSV i dalje javno objavljen.
 
-Uređivanje/brisanje pojedinačnih treninga i automatsko prenošenje brisanja između uređaja nisu dodati. Postojeće spajanje čuva lokalne treninge koji nedostaju u tabeli; ručno brisanje reda iz Sheets-a nije pouzdan način brisanja sa svih uređaja. Za to je potrebna jasna identifikacija treninga i potvrđen serverski protokol, a ne samo uklanjanje kartice iz interfejsa.
+## Kolone, kod i testovi
 
-## Apps Script i metapodaci
+Prvih devet kolona ostaje kompatibilno: `Date, Workout, Exercise, Set, Weight_kg, Reps, Distance_km, Duration_sec, Notes`. Dodatnih šest metapodataka su `Workout_notes, Start_time, End_time, Set_type, RPE, Superset_id`. Protokol dodaje `Workout_id, Revision, Deleted, Updated_at, Operation_id, Set_count, Operation_hash`.
 
-Prvih devet kolona ostaje kompatibilno:
-
-```text
-Date, Workout, Exercise, Set, Weight_kg, Reps,
-Distance_km, Duration_sec, Notes
-```
-
-Dodatne kolone:
-
-```text
-Workout_notes, Start_time, End_time, Set_type, RPE, Superset_id
-```
-
-Migracija je direktno upisala i proverila svih 15 kolona. Za očuvanje metapodataka pri budućim upisima postojeći deployment treba da koristi [`google-apps-script/Code.gs`](google-apps-script/Code.gs):
-
-1. **Extensions → Apps Script:** zameni kod sadržajem `Code.gs`.
-2. **Deploy → Manage deployments → olovka → Version: New version → Deploy**.
-3. Zadrži postojeći deployment i `/exec` adresu.
-
-Ovaj paket menja frontend; ne objavljuje novu verziju tvog Apps Script-a. GitHub commit sam ne menja taj deployment. Ako je prethodno ažuriranje već urađeno, ne treba ga ponavljati zbog samih promena interfejsa. Stara devetokolonska skripta ne čuva proširene metapodatke; nemoj kroz nju ponovo slati kompletnu istoriju.
-
-Skripta validira podatke pre zamene i čuva dostupne metapodatke pri tekstualnom reimportu, ali **ne uvodi autentifikaciju**. Privatnost `/exec` adrese nije zamena za autorizaciju vlasnika. Za javni pregled sa zaštićenim upisom ili potpuno privatno čitanje potrebna je posebna promena pristupa; tajna ne sme biti dodata u javni HTML.
-
-## Kod i testovi
-
-Aplikacija ostaje bez framework-a i build koraka. Novi delovi su izdvojeni u `analytics.js`, `data-tools.js`, `sync-queue.js`, `workout-ui.js` i `enhancements.js`, uz dva mala stilska fajla. Postojeći parser, Sheets adapter i grafikoni ostaju u `index.html`.
+Aplikacija ostaje bez framework-a i build koraka. Analitika i ranije UI funkcije su u `analytics.js`, `data-tools.js`, `sync-queue.js`, `workout-ui.js` i `enhancements.js`. Revizije, transport, uređivač i povezivanje sa aplikacijom su u `tracker-protocol.js`, `tracker-remote.js`, `workout-editor.js` i `mutation-integration.js`, uz odvojene stilske fajlove. Postojeći parser, Sheets adapter i grafikoni ostaju u `index.html`.
 
 Node.js 18 ili noviji, bez dodatnih paketa:
 
@@ -97,4 +68,4 @@ Node.js 18 ili noviji, bez dodatnih paketa:
 node --test tests/*.test.cjs
 ```
 
-Testovi koriste samo sintetičke primere, bez stvarne istorije ili mrežnih poziva: Hevy datumi, detaljna validacija, JSON/CSV povratak, metrike, pauze, lokalni red, kvota, oporavak, nepotvrđeni upisi, validacija pre potvrde i odgovori pristigli pogrešnim redom. Apps Script testovi koriste simuliranu tabelu. Testovi interfejsa na 1440 px i 390 px rađeni su odvojeno, sa blokiranim zahtevima za upis.
+Testovi koriste sintetičke primere bez mrežnih poziva: Hevy datumi, validacija, JSON/CSV povratak, metrike, lokalni red, konflikti/oporavak i odgovori pogrešnim redom. Apps Script testovi koriste simuliranu tabelu. UI testovi su odvojeni; stvarna istorija se samo čita, a svi testni upisi idu u lokalnu simulaciju tabele.

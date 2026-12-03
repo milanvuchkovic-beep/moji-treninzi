@@ -68,3 +68,53 @@ test('explicit kilometres are never treated as metres', () => {
 test('inline application JavaScript is syntactically valid', () => {
   for (const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) if (match[1].trim()) new vm.Script(match[1]);
 });
+
+const transportHeader = 'Date,Workout,Exercise,Set,Weight_kg,Reps,Distance_km,Duration_sec,Notes,Workout_notes,Start_time,End_time,Set_type,RPE,Superset_id';
+function transportCSV(rows) {
+  const cell = value => /[",\r\n]/.test(String(value)) ? '"' + String(value).replace(/"/g, '""') + '"' : String(value);
+  return transportHeader + '\n' + rows.map(r => [r.date, r.workout, r.exercise, r.set, r.weight, r.reps, r.distance, r.duration,
+    r.notes, r.workoutNotes, r.startTime, r.endTime, r.setType, r.rpe, r.supersetId].map(cell).join(',')).join('\n') + '\n';
+}
+
+for (const type of ['warmup', 'failure', 'dropset']) {
+  for (const exerciseNotes of ['', 'Technique, "controlled" descent']) {
+    test(`actual serializer/parser keeps ${type} only in Set_type with ${exerciseNotes ? 'exercise notes' : 'blank notes'}`, () => {
+      const w = { id: 'w-2026-12-03-transport', date: '2026-12-03', title: 'Transport', notes: 'Session, "steady" effort',
+        startTime: '2026-12-03T15:00:00', endTime: '2026-12-03T15:45:00',
+        exercises: [{ name: 'Press', ...(exerciseNotes ? { notes: exerciseNotes } : {}),
+          sets: [{ weight: 40, reps: 5, type, rpe: 0, supersetId: '0' }, { weight: 45, reps: 4, type, rpe: 8, supersetId: 'A' }] }] };
+      const original = plain(w), rows = plain(ctx.workoutsToSheetRows([w]));
+      assert.deepEqual(rows.map(r => r.notes), [exerciseNotes, exerciseNotes]);
+      assert.deepEqual(rows.map(r => r.setType), [type, type]);
+      assert.equal(rows[0].rpe, 0);
+      assert.equal(rows[0].supersetId, '0');
+      assert.deepEqual(parse(transportCSV(rows)), [{ ...w, durationMinutes: 45 }]);
+      assert.deepEqual(w, original, 'Serialization must not mutate the workout');
+    });
+  }
+}
+
+test('actual serializer/parser distinguishes explicit zero measurements from absent fields', () => {
+  const sets = [
+    { weight: 40, reps: 0, km: 0, seconds: 0 },
+    { weight: 0, reps: 8, km: 0, seconds: 0 },
+    { weight: 40, reps: 5 },
+    { reps: 5 }
+  ];
+  const w = { id: 'w-2026-12-03-zero-metrics', date: '2026-12-03', title: 'Zero metrics', exercises: [{ name: 'Press', sets }] };
+  const rows = plain(ctx.workoutsToSheetRows([w]));
+  assert.deepEqual(rows.map(r => [r.weight, r.reps, r.distance, r.duration]), [
+    [40, 0, 0, 0], [0, 8, 0, 0], [40, 5, '', ''], ['', 5, '', '']
+  ]);
+  assert.deepEqual(parse(transportCSV(rows)), [w]);
+});
+
+test('CSV nonblank zero spellings and clock zero preserve existing measurement rounding', () => {
+  const [w] = parse(transportHeader + '\n'
+    + '2026-12-03,Zero spellings,Press,1,40,0.0,0.000,0:00,,,,,,,\n'
+    + '2026-12-03,Zero spellings,Press,2,40.126,5,0.1236,60.26,,,,,,,\n');
+  assert.deepEqual(w.exercises[0].sets, [
+    { weight: 40, reps: 0, km: 0, seconds: 0 },
+    { weight: 40.13, reps: 5, km: 0.124, seconds: 60.3 }
+  ]);
+});

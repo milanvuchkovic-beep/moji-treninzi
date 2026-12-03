@@ -428,8 +428,9 @@
       }
     }
   </style>
-  <link rel="stylesheet" href="workout-ui.css">
-  <link rel="stylesheet" href="enhancements.css">
+  <link rel="stylesheet" href="workout-ui.css?v=20261203-2">
+  <link rel="stylesheet" href="enhancements.css?v=20261203-2">
+  <link rel="stylesheet" href="workout-editor.css?v=20261203-2">
 </head>
 <body>
   <div class="page-grid">
@@ -807,7 +808,10 @@
       <div class="enh-toolbar">
         <select id="history-type" aria-label="Tip treninga" onchange="handleWorkoutSearch(document.getElementById('workout-search-input').value)"><option value="all">Svi tipovi</option><option value="strength">Snaga</option><option value="rowing">Veslanje</option><option value="mixed">Snaga + veslanje</option></select>
         <span id="history-count" class="enh-muted" role="status"></span>
+        <button id="trash-button" class="btn btn-chip" onclick="WorkoutEditor.showTrash()">Korpa (0)</button>
+        <button id="write-settings-button" class="btn btn-chip" onclick="openWriteSettings()">Podešavanja upisa</button>
       </div>
+      <div id="mutation-panel" class="enh-toolbar mutation-panel" hidden><span id="mutation-status" role="status"></span><button id="mutation-review" class="btn btn-chip" onclick="WorkoutEditor.showPending()">Pregled izmena</button><button id="mutation-retry" class="btn btn-chip" onclick="retryMutationWrites()">Proveri / pošalji izmene</button></div>
       <!-- Workout Sessions Feed -->
       <div id="workout-feed" style="display: flex; flex-direction: column; gap: var(--space-md);">
         <!-- Injected via JavaScript -->
@@ -933,9 +937,16 @@
       <details id="sheet-append-setup" style="margin-bottom: var(--space-md);">
         <summary id="lbl-sheet-append" style="cursor: pointer; font-size: 0.875rem;">Jednokratno: adresa za upis u Google Sheet</summary>
         <p id="sheet-append-help" style="color: var(--on-surface-variant); font-size: 0.8125rem; margin: var(--space-sm) 0;">
-          U svojoj tabeli: Extensions → Apps Script, nalepi google-apps-script/Code.gs, Deploy → Web app, Execute as: Me, Who has access: Anyone. Nalepi /exec adresu ovde. Posle izmene koda uradi New version. Tab Mera objavi kao CSV i nalepi adresu ispod.
+          U svojoj tabeli: Extensions → Apps Script, nalepi novi Code.gs, pokreni setupTracker i privatno sačuvaj ključ iz log-a. Zatim objavi New version postojećeg deployment-a. Unesi /exec adresu i ključ ispod. Pregled ostaje javan.
         </p>
+        <p class="enh-muted"><a id="write-setup-guide" href="https://github.com/milanvuchkovic-beep/moji-treninzi/blob/main/google-apps-script/PODESAVANJE.md" target="_blank" rel="noopener noreferrer">Detaljno uputstvo</a> · <a href="https://github.com/milanvuchkovic-beep/moji-treninzi/blob/main/google-apps-script/Code.gs" target="_blank" rel="noopener noreferrer">Code.gs</a></p>
         <input id="sheet-append-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec" style="width: 100%;">
+        <label for="owner-write-key" id="owner-key-label" class="data-label">Vlasnički ključ za upis</label>
+        <input id="owner-write-key" type="password" autocomplete="new-password" spellcheck="false" placeholder="Ključ iz setupTracker execution log-a">
+        <label class="owner-remember"><input id="remember-owner-key" type="checkbox"><span id="remember-owner-label">Zapamti ključ na ovom uređaju (samo ako je tvoj)</span></label>
+        <p id="owner-key-help" class="enh-muted"></p>
+        <div class="enh-toolbar"><button type="button" id="save-owner-key" class="btn btn-chip" onclick="saveOwnerKey()">Sačuvaj ključ</button><button type="button" id="forget-owner-key" class="btn btn-chip" onclick="forgetOwnerKey()">Ukloni ključ</button><button type="button" id="check-write-protocol" class="btn btn-chip" onclick="checkWriteProtocol()">Proveri verziju skripte</button></div>
+        <p id="write-setup-status" role="status" class="enh-muted"></p>
         <label for="body-csv-url" class="data-label" id="lbl-body-csv" style="margin-top: var(--space-sm);">CSV taba Mera</label>
         <input id="body-csv-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv&gid=..." style="width: 100%;">
       </details>
@@ -976,11 +987,15 @@
   <!-- REQUIRED SHIM FOR NOTEBOOK STATE PERSISTENCE -->
   <api-shim></api-shim>
 
-  <script src="analytics.js"></script>
-  <script src="data-tools.js"></script>
-  <script src="sync-queue.js"></script>
-  <script src="workout-ui.js"></script>
-  <script src="enhancements.js"></script>
+  <script src="analytics.js?v=20261203-2"></script>
+  <script src="data-tools.js?v=20261203-2"></script>
+  <script src="tracker-protocol.js?v=20261203-2"></script>
+  <script src="tracker-remote.js?v=20261203-2"></script>
+  <script src="workout-editor.js?v=20261203-2"></script>
+  <script src="mutation-integration.js?v=20261203-2"></script>
+  <script src="sync-queue.js?v=20261203-2"></script>
+  <script src="workout-ui.js?v=20261203-2"></script>
+  <script src="enhancements.js?v=20261203-2"></script>
   <script>
     /* ==========================================================================
        GOOGLE SHEETS
@@ -1476,6 +1491,7 @@
       const legacyBody = bodyLog.filter(m => m.freshUntil && m.freshUntil > Date.now() && !TrackerSync.find(m, 'body'));
       try { if (legacyPending.length) TrackerSync.stage(legacyPending); if (legacyBody.length) TrackerSync.stage(legacyBody, 'body'); } catch (error) { console.warn(error); }
       recoverPendingEdits();
+      initWorkoutMutations();
       if (window.TrackerUI) TrackerUI.init();
       bindAppendUrlField();
       bindBodyCsvField();
@@ -3693,8 +3709,9 @@
       const raw = input ? input.value.trim() : '';
       if (raw) {
         try {
-          const parsed = parseHevyRaw(raw);
-          const diagnostic = TrackerDataTools.diagnostics(raw, parsed, { existingWorkouts: allWorkouts });
+          const imported = readWorkoutImport(raw);
+          const parsed = imported.workouts;
+          const diagnostic = TrackerDataTools.diagnostics(imported.source, parsed, { existingWorkouts: allWorkouts });
           const workouts = dedupeWorkouts(parsed);
           const sets = workouts.reduce((total, workout) => total + workout.exercises.reduce((sum, exercise) => sum + exercise.sets.length, 0), 0);
           hevyPreview.counts = { workouts: workouts.length, sets };
@@ -3782,15 +3799,16 @@
       if (!raw) { rememberAppendUrl(true); return; }
       hevySaving = true; renderHevyImportPreview();
       try {
-        const parsed = parseHevyRaw(raw);
-        const diagnostic = TrackerDataTools.diagnostics(raw, parsed, { existingWorkouts: allWorkouts });
+        const imported = readWorkoutImport(raw);
+        const parsed = imported.workouts;
+        const diagnostic = TrackerDataTools.diagnostics(imported.source, parsed, { existingWorkouts: allWorkouts });
         hevyPreview.diagnostic = diagnostic;
         hevyPreview.workouts = dedupeWorkouts(parsed);
         const check = document.getElementById('confirm-replacements');
         if (!diagnostic.validForSave || diagnostic.replacements && !(check && check.checked)) {
           show(srText('Ništa nije sačuvano. Ispravi pregled ili potvrdi zamenu postojećih treninga.', 'Nothing saved. Correct the preview or confirm replacement of existing workouts.'), 'var(--warning)'); return;
         }
-        const drafts = dedupeWorkouts(parsed).map(w => preserveWorkoutMetadata(w, allWorkouts.find(old => old.date === w.date && old.title === w.title)));
+        const drafts = prepareWorkoutImports(dedupeWorkouts(parsed));
         if (diagnostic.replacements) importBackupSnapshot();
         TrackerSync.stage(drafts); // Durable before mutating the UI or submitting anything.
         const { added, updated } = upsertParsedWorkouts(drafts);
@@ -3985,9 +4003,9 @@
         const reps = parseNum(cell(cols, idx.reps));
         const seconds = parseDuration(cell(cols, idx.duration));
         if (weightRaw !== '') setObj.weight = Math.round(parseNum(weightRaw) * 100) / 100;
-        if (reps > 0) setObj.reps = Math.round(reps);
-        if (dist > 0) setObj.km = Math.round(dist * 1000) / 1000;
-        if (seconds > 0) setObj.seconds = Math.round(seconds * 10) / 10;
+        if (String(cell(cols, idx.reps)).trim() !== '' && reps >= 0) setObj.reps = Math.round(reps);
+        if (String(cell(cols, idx.distance)).trim() !== '' && dist >= 0) setObj.km = Math.round(dist * 1000) / 1000;
+        if (String(cell(cols, idx.duration)).trim() !== '' && seconds >= 0) setObj.seconds = Math.round(seconds * 10) / 10;
         if (setType && setType !== 'normal') setObj.type = setType;
         const rpeRaw = String(cell(cols, idx.rpe)).trim();
         if (rpeRaw !== '') setObj.rpe = parseNum(rpeRaw);
@@ -4282,8 +4300,9 @@
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const csvText = await response.text();
         if (requestId !== syncGoogleSheets.requestId) return { ok: false, reason: 'superseded' };
-        const parsed = parseHevyRaw(csvText);
-        if (!parsed.length) {
+        const snapshot = window.TrackerProtocol ? TrackerProtocol.parseSnapshot(csvText, parseHevyRaw) : { workouts: parseHevyRaw(csvText), tombstones: [], validationCsv: csvText };
+        const parsed = snapshot.workouts;
+        if (!parsed.length && !snapshot.tombstones.length) {
           setStatus('Tabela trenutno ne vraća treninge. Sačuvani podaci na uređaju su zadržani.', 'The sheet currently returns no workouts. Cached workouts were kept.');
           if (!silent) {
             alert(isSr()
@@ -4293,10 +4312,12 @@
           return;
         }
 
-        const checked = TrackerDataTools.diagnostics(csvText, parsed);
+        const checked = parsed.length ? TrackerDataTools.diagnostics(snapshot.validationCsv, parsed) : { validForSave: snapshot.tombstones.length > 0 };
         if (!checked.validForSave) throw new Error(srText('Objavljeni CSV nije potpun ili je neispravan. Lokalni dnevnik je zadržan.', 'Published CSV is incomplete or invalid. The local log was kept.'));
-        TrackerSync.acknowledge(parsed);
+        const revisionStored = !window.TrackerProtocol || observeWorkoutSnapshot(snapshot) !== false;
+        if (revisionStored) TrackerSync.acknowledge(parsed);
         const { added, updated } = mergeSheetWorkouts(parsed);
+        if (window.TrackerProtocol) applyMutationOverlay();
         saveState();
         refreshViews();
         const setCount = parsed.reduce((total, w) => total + w.exercises.reduce((sum, ex) => sum + ex.sets.length, 0), 0);
@@ -4320,17 +4341,24 @@
       }
     }
 
+    function matchesWorkout(a, b) {
+      if (a.workoutId && b.workoutId) return a.workoutId === b.workoutId;
+      if (window.TrackerProtocol) return TrackerProtocol.stableId(a) === TrackerProtocol.stableId(b);
+      return a.date === b.date && a.title === b.title;
+    }
+
     function dedupeWorkouts(workouts) {
       const byKey = new Map();
       (workouts || []).forEach(workout => {
-        if (workout && workout.date && workout.title) byKey.set(`${workout.date}||${workout.title}`, workout);
+        if (workout && workout.date && workout.title) byKey.set(workout.workoutId || `${workout.date}||${workout.title}`, workout);
       });
       return [...byKey.values()];
     }
 
     function preserveWorkoutMetadata(workout, previous) {
       if (!previous) return workout;
-      const merged = { ...workout, id: previous.id || workout.id };
+      const merged = { ...workout, id: previous.id || workout.id,
+        ...(previous.workoutId && !workout.workoutId ? { workoutId: previous.workoutId, revision: previous.revision || 0 } : {}) };
       ['durationMinutes', 'startTime', 'endTime', 'notes'].forEach(key => { if (!merged[key]) merged[key] = previous[key]; });
       merged.exercises = workout.exercises.map(ex => {
         const old = previous.exercises.find(e => e.name === ex.name);
@@ -4349,8 +4377,7 @@
       let added = 0;
       let updated = 0;
       parsedWorkouts.forEach(pw => {
-        pw.freshUntil = Date.now() + 15 * 60 * 1000;
-        const existing = allWorkouts.findIndex(w => w.date === pw.date && w.title === pw.title);
+        const existing = allWorkouts.findIndex(w => matchesWorkout(w, pw));
         if (existing >= 0) {
           const previous = allWorkouts[existing];
           pw.durationMinutes = pw.durationMinutes || previous.durationMinutes;
@@ -4374,10 +4401,10 @@
       let updated = 0;
       const now = Date.now();
       parsed.forEach(pw => {
-        const existing = allWorkouts.findIndex(w => w.date === pw.date && w.title === pw.title);
+        const existing = allWorkouts.findIndex(w => matchesWorkout(w, pw));
         if (existing >= 0) {
           const previous = allWorkouts[existing];
-          if (TrackerSync.error() || TrackerSync.find(previous)) return;
+          if (TrackerSync.error() || window.TrackerMutations && window.TrackerMutations.error() || TrackerSync.find(previous) || Number(pw.revision || 0) < Number(previous.revision || 0)) return;
           allWorkouts[existing] = {
             ...pw,
             durationMinutes: pw.durationMinutes || previous.durationMinutes
@@ -4397,27 +4424,23 @@
       (workouts || []).forEach(workout => {
         (workout.exercises || []).forEach(exercise => {
           (exercise.sets || []).forEach((set, index) => {
-            const notes = [];
-            if (exercise.notes) notes.push(exercise.notes);
-            if (set.type && set.type !== 'normal') {
-              notes.push('[' + set.type.charAt(0).toUpperCase() + set.type.slice(1) + ']');
-            }
             rows.push({
               date: workout.date,
               workout: workout.title,
               exercise: exercise.name,
               set: index + 1,
               weight: set.weight === undefined ? '' : set.weight,
-              reps: set.reps || '',
-              distance: set.km || '',
-              duration: set.seconds || '',
-              notes: notes.join(' '),
+              reps: set.reps === undefined ? '' : set.reps,
+              distance: set.km === undefined ? '' : set.km,
+              duration: set.seconds === undefined ? '' : set.seconds,
+              notes: exercise.notes || '',
               workoutNotes: workout.notes || '',
               startTime: workout.startTime || '',
               endTime: workout.endTime || '',
               setType: set.type || 'normal',
               rpe: set.rpe === undefined ? '' : set.rpe,
-              supersetId: set.supersetId === undefined ? '' : set.supersetId
+              supersetId: set.supersetId === undefined ? '' : set.supersetId,
+              ...(workout.workoutId ? { workoutId: workout.workoutId, revision: workout.revision || 0 } : {})
             });
           });
         });
@@ -4477,21 +4500,7 @@
 
     let sheetRequestSequence = 0;
     function postRowsToSheet(url, rows, kind) {
-      return new Promise((resolve, reject) => {
-        const frameId = 'sheet-append-frame-' + (++sheetRequestSequence);
-        const frame = document.createElement('iframe');
-        frame.id = frameId; frame.name = frameId; frame.hidden = true; frame.setAttribute('aria-hidden', 'true');
-        document.body.appendChild(frame);
-        const form = document.createElement('form');
-        form.method = 'POST'; form.action = url; form.target = frameId; form.acceptCharset = 'UTF-8'; form.style.display = 'none';
-        const payload = document.createElement('input');
-        payload.type = 'hidden'; payload.name = 'payload'; payload.value = JSON.stringify(kind ? { kind, rows } : { rows });
-        form.appendChild(payload); document.body.appendChild(form);
-        try { form.submit(); }
-        catch (error) { form.remove(); frame.remove(); reject(error); return; }
-        setTimeout(() => { form.remove(); resolve({ submitted: true, confirmed: false }); }, 1500);
-        setTimeout(() => frame.remove(), 60000);
-      });
+      return postProtectedRows(url, rows, kind);
     }
 
     function isBodyCsvUrl(url) {

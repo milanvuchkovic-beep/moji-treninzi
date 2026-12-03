@@ -1,4 +1,4 @@
-/* TrackerUI: read-only presentation; no Sheets writes or workout mutations.
+/* TrackerUI: presentation; edit actions delegate to the protected mutation controller.
  * Uses the app's lexical globals as well as window globals. Analytics is intentionally
  * optional: these small summaries make no assumptions about WorkoutAnalytics' API.
  * Call TrackerUI.init() after inserting the documented target containers.
@@ -74,9 +74,10 @@
     const es = exercises(w), s = summary([w]);
     let pending = null;
     try { if (window.TrackerSync && typeof window.TrackerSync.find === 'function') pending = window.TrackerSync.find(w); } catch (_) { /* optional integration */ }
+    const editStatus = typeof mutationStatus === 'function' ? mutationStatus(w) : '';
     return '<article class="tracker-card"><div class="tracker-meta">' + esc(date(w.date)) + ' · ' + esc(typeLabel(classify(w))) +
       (num(w.durationMinutes) > 0 ? ' · ' + esc(fmt(w.durationMinutes)) + ' min' : '') + '</div><h3>' + esc(title(w)) + '</h3>' +
-      (pending ? '<span class="tracker-sync">' + esc(pending.state === 'local' ? text('Na ovom uređaju', 'On this device') : text('Čeka potvrdu tabele', 'Awaiting Sheets confirmation')) + '</span>' : '') +
+      (editStatus || pending ? '<span class="tracker-sync">' + esc(editStatus || (pending.state === 'local' ? text('Na ovom uređaju', 'On this device') : text('Čeka potvrdu tabele', 'Awaiting Sheets confirmation'))) + '</span>' : '') +
       '<p class="tracker-muted">' + esc(es.length ? es.map(e => String(e.name || text('Vežba', 'Exercise')) + ' · ' + sets(e).length + ' ' + text('serija', 'sets')).join(' / ') : text('Nema zabeleženih vežbi.', 'No exercises recorded.')) + '</p>' +
       (s.measured ? '<p class="tracker-muted">' + esc(text('Zabeleženi radni obim: ', 'Recorded working volume: ') + fmt(s.volume) + ' kg × ' + text('pon.', 'reps')) + '</p>' : '') +
       '<div class="tracker-actions">' + button('workout', w, text('Detalji', 'Details')) + button('compare', w, text('Uporedi', 'Compare')) + '</div></article>';
@@ -170,7 +171,8 @@
   function showWorkout(workoutId) {
     const w = resolveWorkout(workoutId);
     if (!w) return openDetail(text('Trening', 'Workout'), empty(text('Trening nije pronađen. Osveži dnevnik.', 'Workout not found. Refresh the log.')));
-    return openDetail(title(w), '<p class="tracker-meta">' + esc(date(w.date) + ' · ' + typeLabel(classify(w))) + '</p>' + (w.notes ? '<p class="tracker-muted">' + esc(w.notes) + '</p>' : '') + '<div class="tracker-actions">' + button('compare', w, text('Uporedi sa prethodnim', 'Compare with previous')) + '</div>' + (exercises(w).map(exerciseSection).join('') || empty(text('Nema zabeleženih vežbi.', 'No exercises recorded.'))));
+    const editStatus = typeof mutationStatus === 'function' ? mutationStatus(w) : '';
+    return openDetail(title(w), '<p class="tracker-meta">' + esc(date(w.date) + ' · ' + typeLabel(classify(w))) + '</p>' + (editStatus ? '<p class="tracker-note">' + esc(editStatus) + '</p>' : '') + (w.notes ? '<p class="tracker-muted">' + esc(w.notes) + '</p>' : '') + '<div class="tracker-actions">' + button('compare', w, text('Uporedi sa prethodnim', 'Compare with previous')) + (window.WorkoutEditor ? button('edit', w, text('Uredi trening', 'Edit workout')) + button('delete', w, text('U korpu', 'Move to trash')) : '') + '</div>' + (exercises(w).map(exerciseSection).join('') || empty(text('Nema zabeleženih vežbi.', 'No exercises recorded.'))));
   }
   const earlier = (p, w) => String(p.date || '') < String(w.date || '') || (p.date === w.date && p.startTime && w.startTime && String(p.startTime) < String(w.startTime));
   function matchExercise(w, name) {
@@ -260,7 +262,14 @@
       initialized = true;
       document.addEventListener('click', event => {
         const target = event.target.closest && event.target.closest('[data-tracker-action]');
-        if (target) { const a = actions.get(Number(target.dataset.trackerAction)); if (a) ({ workout: showWorkout, compare: compareWorkout, exercise: openExercise, favorite: toggleFavorite })[a.action](a.value); }
+        if (target) {
+          const a = actions.get(Number(target.dataset.trackerAction));
+          if (a && (a.action === 'edit' || a.action === 'delete') && window.WorkoutEditor) {
+            closeDetail();
+            const result = a.action === 'edit' ? WorkoutEditor.open(a.value) : WorkoutEditor.confirmDelete(a.value);
+            if (result && result.catch) result.catch(error => alert(String(error.message || error)));
+          } else if (a) ({ workout: showWorkout, compare: compareWorkout, exercise: openExercise, favorite: toggleFavorite })[a.action](a.value);
+        }
         const m = $('workout-detail-modal'); if (m && event.target === m && m.tagName !== 'DIALOG') closeDetail();
       });
       document.addEventListener('input', event => { if (event.target.id === 'workout-search-input') setHistoryQuery(event.target.value); });

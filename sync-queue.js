@@ -15,9 +15,11 @@
   const text = value => String(value || '').trim().replace(/\s+/g, ' ');
   const notes = value => text(value).replace(/\[(?:warmup|normal|failure|dropset|drop|rest.?pause)\]/gi, '').trim();
   const num = value => value === undefined || value === null || value === '' ? 0 : Number(value);
-  const key = (item, kind) => kind === 'body' ? `body:${item.date}` : `workout:${item.date}||${item.title}`;
+  const key = (item, kind) => kind === 'body' ? `body:${item.date}` : item.workoutId ? `workout-id:${item.workoutId}` : `workout:${item.date}||${item.title}`;
+  const matches = (a, b, kind) => kind === 'body' ? a.date === b.date : a.workoutId && b.workoutId ? a.workoutId === b.workoutId : a.date === b.date && a.title === b.title;
   function sameWorkout(expected, incoming) {
     if (!incoming || expected.date !== incoming.date || expected.title !== incoming.title) return false;
+    if (expected.workoutId && incoming.workoutId && expected.workoutId !== incoming.workoutId) return false;
     const a = expected.exercises || [], b = incoming.exercises || [];
     if (a.length !== b.length) return false;
     for (let i = 0; i < a.length; i++) {
@@ -61,7 +63,7 @@
     function stageBatch(batch) {
       const next = copy(entries);
       batch.forEach(({ item, kind = 'workout' }) => {
-        const id = key(item, kind), index = next.findIndex(e => e.key === id);
+        const id = key(item, kind), index = next.findIndex(e => e.kind === kind && matches(e.item, item, kind));
         const entry = { key: id, kind, item: copy(item), state: 'local', savedAt: new Date().toISOString(), attempts: 0 };
         if (index < 0) next.push(entry); else next[index] = entry;
       });
@@ -72,14 +74,21 @@
       return stageBatch(items.map(item => ({ item, kind })));
     }
     function mark(items, state, kind = 'workout', error = '') {
-      const ids = new Set(items.map(item => key(item, kind)));
-      persist(entries.map(e => ids.has(e.key) ? { ...e, state, attempts: (e.attempts || 0) + 1, error: String(error).slice(0, 250), lastAttempt: new Date().toISOString() } : e));
+      persist(entries.map(e => e.kind === kind && items.some(item => matches(e.item, item, kind)) ? { ...e, state, attempts: (e.attempts || 0) + 1, error: String(error).slice(0, 250), lastAttempt: new Date().toISOString() } : e));
+    }
+    function remove(items, kind = 'workout') {
+      persist(entries.filter(e => e.kind !== kind || !items.some(item => matches(e.item, item, kind))));
+    }
+    function replaceEntries(next) {
+      if (!Array.isArray(next) || !next.every(validEntry)) throw new Error('Invalid outbox recovery state');
+      persist(copy(next));
     }
     function acknowledge(incoming, kind = 'workout') {
       const confirmed = [];
       const next = entries.filter(entry => {
         if (entry.kind !== kind) return true;
-        const match = incoming.find(item => key(item, kind) === entry.key);
+        const candidates = incoming.filter(item => matches(entry.item, item, kind));
+        const match = candidates.length === 1 ? candidates[0] : null;
         if (!(kind === 'body' ? sameBody(entry.item, match) : sameWorkout(entry.item, match))) return true;
         confirmed.push(entry.key);
         return false;
@@ -88,9 +97,9 @@
       return confirmed;
     }
     return {
-      stage, stageBatch, mark, acknowledge,
+      stage, stageBatch, mark, acknowledge, remove, replaceEntries,
       list: () => copy(entries),
-      find: (item, kind = 'workout') => copy(entries.find(e => e.key === key(item, kind)) || null),
+      find: (item, kind = 'workout') => copy(entries.find(e => e.kind === kind && matches(e.item, item, kind)) || null),
       error: () => loadError ? String(loadError.message) : '',
       key, sameWorkout
     };

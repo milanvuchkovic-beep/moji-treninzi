@@ -24,13 +24,14 @@ function refreshEnhancements() {
     [...type.options].forEach((o, i) => { o.textContent = texts[i]; });
   }
   setElemText('backup-heading', srText('Izvoz i rezervna kopija', 'Export and backup'));
-  setElemText('backup-help', srText('JSON sadrži sve treninge, mere i nepotvrđene lokalne upise. CSV sadrži sve serije treninga, bez obzira na filter. Adresa za upis u Sheets nije uključena.', 'JSON includes all workouts, measurements and pending local writes. CSV includes all workout sets, regardless of the filter. The Sheets write URL is not included.'));
+  setElemText('backup-help', srText('JSON sadrži treninge, mere, korpu, revizije i nepotvrđene izmene. CSV sadrži sve aktivne serije sa stabilnim ID-jevima. Adresa za upis i vlasnički ključ nisu uključeni.', 'JSON includes workouts, measurements, trash, revisions and pending edits. CSV includes all active sets with stable IDs. The write URL and owner key are not included.'));
   setElemText('export-json', srText('Preuzmi JSON kopiju', 'Download JSON backup'));
   setElemText('export-csv', srText('Izvezi CSV', 'Export CSV'));
   setElemText('export-previous', srText('Kopija pre poslednjeg uvoza', 'Backup before last import'));
   setElemText('restore-label', srText('Vrati JSON kopiju na ovaj uređaj (bez automatskog slanja u Sheets)', 'Restore JSON on this device (no automatic Sheets writes)'));
   setElemText('replacement-label', srText('Razumem da će označeni postojeći treninzi biti zamenjeni. Kopija prethodnog dnevnika ostaje dostupna u izvozu.', 'I understand that the listed existing workouts will be replaced. A copy of the previous log remains available in Export.'));
   renderOutboxStatus();
+  if (typeof renderMutationStatus === 'function') renderMutationStatus();
   if (window.TrackerUI) TrackerUI.refresh();
 }
 function renderOutboxStatus() {
@@ -68,6 +69,7 @@ async function retryPendingWrites() {
   retryInProgress = true; renderOutboxStatus();
   try {
     await syncGoogleSheets({ silent: true });
+    if (typeof retryMutationWrites === 'function') await retryMutationWrites({ refresh: false });
     const entries = TrackerSync.list();
     if (!entries.length) return;
     const url = getAppendUrl();
@@ -100,7 +102,7 @@ function rememberExerciseSelection() {
 }
 function importBackupSnapshot() {
   // One rotating recovery point. Failure stops the replacement before the outbox or log changes.
-  localStorage.setItem(BEFORE_IMPORT_KEY, JSON.stringify({ ...JSON.parse(TrackerDataTools.exportJSON(allWorkouts, bodyLog)), pending: TrackerSync.list(), ...(TrackerSync.error() ? { outboxRecovery: readOutboxRecovery() } : {}) }));
+  localStorage.setItem(BEFORE_IMPORT_KEY, JSON.stringify({ ...JSON.parse(TrackerDataTools.exportJSON(allWorkouts, bodyLog)), pending: TrackerSync.list(), ...(typeof mutationBackupData === 'function' ? mutationBackupData() : {}), ...(TrackerSync.error() ? { outboxRecovery: readOutboxRecovery() } : {}) }));
 }
 function readOutboxRecovery() {
   try { return localStorage.getItem('milan-tracker-outbox-v1'); }
@@ -113,12 +115,12 @@ function downloadText(text, name, type) {
 }
 function backupStatus(message) { setElemText('backup-status', message); }
 function downloadBackup() {
-  const data = { ...JSON.parse(TrackerDataTools.exportJSON(allWorkouts, bodyLog)), pending: TrackerSync.list(), ...(TrackerSync.error() ? { outboxRecovery: readOutboxRecovery() } : {}) };
+  const data = { ...JSON.parse(TrackerDataTools.exportJSON(allWorkouts, bodyLog)), pending: TrackerSync.list(), ...(typeof mutationBackupData === 'function' ? mutationBackupData() : {}), ...(TrackerSync.error() ? { outboxRecovery: readOutboxRecovery() } : {}) };
   downloadText(JSON.stringify(data, null, 2) + '\n', `moji-treninzi-${todayISO()}.json`, 'application/json');
   backupStatus(srText('JSON kopija je preuzeta. Sadrži celu lokalno učitanu bazu, ne samo izabrani period.', 'JSON backup downloaded. It includes the entire locally loaded log, not only the selected period.'));
 }
 function downloadWorkoutsCSV() {
-  downloadText(TrackerDataTools.exportCSV(allWorkouts), `moji-treninzi-${todayISO()}.csv`, 'text/csv;charset=utf-8');
+  downloadText(window.TrackerProtocol ? TrackerProtocol.exportCSV(allWorkouts) : TrackerDataTools.exportCSV(allWorkouts), `moji-treninzi-${todayISO()}.csv`, 'text/csv;charset=utf-8');
   backupStatus(srText('CSV je preuzet. Za potpuno vraćanje mera i nepotvrđenih upisa koristi JSON.', 'CSV downloaded. Use JSON to fully restore measurements and pending entries.'));
 }
 function downloadBeforeImport() {
@@ -136,15 +138,22 @@ async function restoreBackupFile(input) {
     const data = JSON.parse(await file.text());
     const result = TrackerDataTools.validateBackup(data);
     if (!result.valid) throw new Error(result.errors.map(e => typeof e === 'string' ? e : e.message || e.code).join('; '));
-    const workouts = result.workouts;
+    const protocolState = data.protocolState && typeof validateMutationRestore === 'function' ? validateMutationRestore(data.protocolState) : null;
+    const workouts = protocolState || typeof prepareWorkoutImports !== 'function' ? result.workouts : prepareWorkoutImports(result.workouts);
     const measurements = result.bodyLog || [];
-    if (!Array.isArray(workouts) || !workouts.length && !measurements.length) throw new Error(srText('Kopija nema treninge niti mere.', 'Backup contains no workouts or measurements.'));
-    if (!confirm(srText(`Vrati ${workouts.length} treninga i ${measurements.length} mera u lokalni dnevnik? Postojeći treninzi istog datuma i naziva biće zamenjeni. Ništa se sada ne šalje u Sheets.`, `Restore ${workouts.length} workouts and ${measurements.length} measurements to this device? Existing workouts with the same date and title will be replaced. Nothing is sent to Sheets now.`))) return;
+    if (!Array.isArray(workouts) || !workouts.length && !measurements.length && !protocolState) throw new Error(srText('Kopija nema treninge niti mere.', 'Backup contains no workouts or measurements.'));
+    if (!confirm(srText(`Vrati ${workouts.length} treninga i ${measurements.length} mera u lokalni dnevnik? Novije potvrđene revizije i korpa se ne spuštaju na stariju verziju iz kopije. Nepotvrđene izmene ostaju u redu. Ništa se sada ne šalje u Sheets.`, `Restore ${workouts.length} workouts and ${measurements.length} measurements locally? Newer confirmed revisions and trash are not downgraded to an older backup. Pending edits stay queued. Nothing is sent to Sheets now.`))) return;
     importBackupSnapshot();
-    TrackerSync.stageBatch([...workouts.map(item => ({ item, kind: 'workout' })), ...measurements.map(item => ({ item, kind: 'body' }))]);
+    const covered = protocolState ? new Set([...protocolState.records, ...protocolState.entries].map(item => item.id)) : new Set();
+    const toQueue = workouts.filter(item => !protocolState || !covered.has(TrackerProtocol.stableId(item)));
+    const previousQueue = TrackerSync.list();
+    TrackerSync.stageBatch([...toQueue.map(item => ({ item, kind: 'workout' })), ...measurements.map(item => ({ item, kind: 'body' }))]);
+    try { if (protocolState) getMutationStore().importState(protocolState); }
+    catch (error) { if (typeof TrackerSync.replaceEntries === 'function') TrackerSync.replaceEntries(previousQueue); throw error; }
     upsertParsedWorkouts(workouts);
+    if (typeof applyMutationOverlay === 'function') applyMutationOverlay();
     const byDate = new Map(bodyLog.map(row => [row.date, row])); measurements.forEach(row => byDate.set(row.date, row)); bodyLog = [...byDate.values()];
     await saveState(); saveBodyLog(); refreshViews(); renderBodyPanel();
-    backupStatus(srText('Kopija je vraćena lokalno. U redu upisa je označena kao „samo na uređaju”; ništa nije poslato. Za upis u tabelu koristi Proveri / pokušaj ponovo.', 'Backup restored locally. Restored entries are marked “only on this device”; nothing was submitted. Use Check / retry to send them to the sheet.'));
+    backupStatus(srText('Kopija je spojena lokalno; ništa nije poslato. Novije potvrđene revizije ostaju zaštićene. Nepotvrđene izmene šalju se tek kroz Proveri / pokušaj ponovo.', 'Backup merged locally; nothing was submitted. Newer confirmed revisions remain protected. Pending changes are sent only through Check / retry.'));
   } catch (error) { backupStatus(srText('Vraćanje nije uspelo: ', 'Restore failed: ') + error.message); }
 }
