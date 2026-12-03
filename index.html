@@ -3897,7 +3897,7 @@
     }
 
     function isHevyDateLine(line) {
-      return /^(?:[A-Za-z]+,\s+)?[A-Z][a-z]+\s+\d{1,2},\s+\d{4}\s+at\s+\d{1,2}:\d{2}\s*[ap]\.?m\.?$/i.test(String(line || '').trim());
+      return /^(?:[A-Za-z]+,\s+)?[A-Z][a-z]+\s+\d{1,2},\s+\d{4}\s+at\s+(?:(?:0?[1-9]|1[0-2]):[0-5]\d\s*[ap]\.?m\.?|(?:[01]?\d|2[0-3]):[0-5]\d)$/i.test(String(line || '').trim());
     }
 
     function isHevyShareExport(text) {
